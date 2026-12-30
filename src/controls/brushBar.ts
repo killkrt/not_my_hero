@@ -1,6 +1,6 @@
 import { zoneColors } from '../renderer';
-import { translate } from './i18n';
-import type { Language, TextKey } from './i18n';
+import { followLanguage, translate } from './i18n';
+import type { TextKey } from './i18n';
 
 /** What the brush does: paint a Zone Type, or erase. */
 export type BrushTool = 'housing' | 'foraging' | 'eraser';
@@ -34,7 +34,7 @@ const tools: readonly BrushTool[] = ['housing', 'foraging', 'eraser'];
 /**
  * The brush bar: the on-screen controls of the brush. It only shows what the
  * brush is set to and reports what the Player clicks; the brush itself lives
- * in `brush.ts`.
+ * in `brush.ts`. Its labels follow the language switch.
  *
  * There is, on purpose, no control here that places a Building.
  */
@@ -43,12 +43,9 @@ export interface BrushBar {
   showTool(tool: BrushTool | null): void;
   /** Show the brush radius, in metres. */
   showRadius(radius: number): void;
-  /** Rewrite every label in the given language. */
-  setLanguage(language: Language): void;
 }
 
 export interface BrushBarOptions {
-  readonly language: Language;
   readonly minRadius: number;
   readonly maxRadius: number;
   /** The Player clicked the button of a tool. */
@@ -110,12 +107,11 @@ export function createBrushBar(parent: HTMLElement, options: BrushBarOptions): B
   bar.append(row, help);
   parent.append(bar);
 
-  const setLanguage = (language: Language): void => {
+  followLanguage((language) => {
     for (const tool of tools) buttons.get(tool)!.label.textContent = translate(toolLabels[tool], language);
     sizeLabel.textContent = translate('brushSize', language);
     help.textContent = translate('brushHelp', language);
-  };
-  setLanguage(options.language);
+  });
 
   return {
     showTool(tool) {
@@ -127,7 +123,6 @@ export function createBrushBar(parent: HTMLElement, options: BrushBarOptions): B
       slider.value = String(radius);
       sizeValue.textContent = `${radius} m`;
     },
-    setLanguage,
   };
 }
 

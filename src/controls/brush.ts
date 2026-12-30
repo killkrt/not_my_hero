@@ -2,7 +2,6 @@ import type { BrushCursor, GroundPoint } from '../renderer';
 import type { Intervention } from '../simulation';
 import { BRUSH_LARGER_KEY, BRUSH_SMALLER_KEY, brushToolColors, brushToolKeys, createBrushBar } from './brushBar';
 import type { BrushTool } from './brushBar';
-import type { Language } from './i18n';
 
 /**
  * The brush: how the Player paints and erases Zones. It turns the mouse and
@@ -26,8 +25,6 @@ export interface BrushControls {
    * may have moved) and, while the button is held, carries the stroke on.
    */
   update(): void;
-  /** Rewrite the labels of the brush bar in the given language. */
-  setLanguage(language: Language): void;
 }
 
 export interface BrushOptions {
@@ -35,7 +32,6 @@ export interface BrushOptions {
   readonly surface: HTMLElement;
   /** Where the brush bar is added. */
   readonly barParent: HTMLElement;
-  readonly language: Language;
   /** Submit an Intervention to the Simulation. */
   readonly submit: (intervention: Intervention) => void;
   /** The ground point shown at a point of the page, or `null` if there is none. */
@@ -88,7 +84,6 @@ export function createBrushControls(options: BrushOptions): BrushControls {
   let lastTouch: Touch | null = null;
 
   const bar = createBrushBar(options.barParent, {
-    language: options.language,
     minRadius: MIN_RADIUS,
     maxRadius: MAX_RADIUS,
     onTool: (clicked) => pickTool(clicked),
@@ -226,10 +221,7 @@ export function createBrushControls(options: BrushOptions): BrushControls {
     else if (key === brushToolKeys.eraser) pickTool('eraser');
   });
 
-  return {
-    update: refresh,
-    setLanguage: (language) => bar.setLanguage(language),
-  };
+  return { update: refresh };
 }
 
 function keyStep(radius: number): number {
