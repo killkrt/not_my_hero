@@ -8,14 +8,28 @@ Read first: `../spec.md` (sections "Simulation interface", "Hidden grid", "Rende
 
 **Status:** ready-for-agent
 
-- [ ] The Simulation accepts two Interventions: paint a stroke (centre, radius, Zone Type) and erase a stroke (centre, radius).
-- [ ] A paint stroke sets the Zone Type of every land cell within the radius; water cells are never zoned (tested).
-- [ ] Painting over a Zone replaces its Zone Type; erasing clears it (tested).
-- [ ] An Intervention takes effect when submitted, without waiting for a step, so painting works while paused.
-- [ ] The state exposes the Zone field.
-- [ ] The Player can choose Housing, Foraging, or the eraser, and change the brush size, with on-screen controls and the keyboard.
-- [ ] A brush cursor on the ground shows where and how large the stroke will be; dragging paints continuously.
-- [ ] Each Zone Type has its own colour; Zone edges look soft and the cells do not show.
-- [ ] Painting and moving the camera do not interfere with each other.
-- [ ] Control labels are in Italian and English through the translation table (if ticket 02 is done; otherwise add the table here).
-- [ ] There is no control that places a Building.
+- [x] The Simulation accepts two Interventions: paint a stroke (centre, radius, Zone Type) and erase a stroke (centre, radius).
+- [x] A paint stroke sets the Zone Type of every land cell within the radius; water cells are never zoned (tested).
+- [x] Painting over a Zone replaces its Zone Type; erasing clears it (tested).
+- [x] An Intervention takes effect when submitted, without waiting for a step, so painting works while paused.
+- [x] The state exposes the Zone field.
+- [x] The Player can choose Housing, Foraging, or the eraser, and change the brush size, with on-screen controls and the keyboard.
+- [x] A brush cursor on the ground shows where and how large the stroke will be; dragging paints continuously.
+- [x] Each Zone Type has its own colour; Zone edges look soft and the cells do not show.
+- [x] Painting and moving the camera do not interfere with each other.
+- [x] Control labels are in Italian and English through the translation table (if ticket 02 is done; otherwise add the table here).
+- [x] There is no control that places a Building.
+
+## Comments
+
+Implementation notes (ticket 04):
+
+- **How the untested modules were checked.** The brush, the brush bar, the Zone tints and the brush cursor were driven in headless Chrome with synthetic mouse and keyboard input (dev server and production build, after merging ticket 02), with no console errors, and judged from screenshots: tool picked by key and by button, size changed by key and by slider, drag painting, painting over, erasing, a stroke across a shore, painting while paused (the clock stood still), camera rotate, pan and zoom with a tool picked (nothing painted), a stroke held while the camera moved with the keys, edges seen from very close and from far, Zones at night, and both languages through the language switch. No human has played it by hand yet, so how the brush *feels* (sizes, colours, strength of the tint) is untested.
+- **Not checked in a browser.** The rule that a fast drag over a ridge leaves the hidden far side unpainted was not exercised, and the frame rate while dragging the largest brush was not measured.
+- **Simulation interface.** `world.submit(intervention)` with `{ kind: 'paintZone', x, y, radius, zoneType }` and `{ kind: 'eraseZone', x, y, radius }`. A stroke reaches every cell whose centre is within the radius; a water cell is one whose height is below the water level.
+- **State.** `state.zones.cells` holds one code per cell, row by row (`NO_ZONE` = 0, the others in `zoneCodes`); `zoneTypeAt(state, x, y)` reads it at a ground position. `state.zones.revision` goes up each time a cell changes: it is beyond the spec's list, and lets the Renderer (and later a search for building spots) know when to look at the cells again.
+- **Settings.** None added: the Simulation has no tuning number for Zones. The brush size limits (2 to 60 m, 12 m at start) are constants of the Controls, like the camera's.
+- **The brush starts put away.** No tool is picked when the game opens, so a click on the map paints nothing until the Player picks Housing, Foraging or the eraser. Picking the tool in use again, or Esc, puts the brush away. The ticket did not ask for this; it avoids painting by accident.
+- **Keys.** H Housing, F Foraging, R eraser, comma and full stop for the brush size, Esc to put the brush away. They leave alone the camera keys and the time keys of ticket 02 (Space, 1, 2, 4).
+- **Italian labels.** The glossary gives no Italian names for the Zone Types; "Abitazioni", "Raccolta" and "Gomma" (eraser) are a first proposal.
+- **Zones and the shore.** The tint fades out where the ground goes under water, and the brush cursor lies on the water surface when the pointer is over a lake, where a stroke zones nothing.
