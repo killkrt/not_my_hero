@@ -18,6 +18,24 @@
 export { createWorld } from './world';
 export type { World } from './world';
 export { defaultSettings } from './settings';
-export type { DeepPartial, MapSettings, Settings } from './settings';
+export type {
+  CampSettings,
+  DeepPartial,
+  MapSettings,
+  MovementSettings,
+  Settings,
+  VillagerSettings,
+} from './settings';
 export { terrainHeightAt } from './terrain';
-export type { BerryBush, Terrain, Tree, WorldState } from './state';
+export type {
+  BerryBush,
+  Building,
+  BuildingType,
+  Resource,
+  ResourceCounts,
+  Terrain,
+  Tree,
+  Villager,
+  VillagerActivity,
+  WorldState,
+} from './state';

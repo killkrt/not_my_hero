@@ -17,12 +17,15 @@ const seed = chooseSeed();
 const world = createWorld(seed, defaultSettings);
 
 const renderer = createRenderer(canvas, world.state);
-const camera = createCameraControls(canvas, world.state.terrain);
+// The camera starts on the Camp, close enough to tell the Villagers apart.
+const camp = world.state.buildings.find((building) => building.type === 'camp');
+const camera = createCameraControls(canvas, world.state.terrain, camp && { x: camp.x, y: camp.y, distance: 90 });
 createHud(hudRoot, seed);
 window.addEventListener('resize', () => renderer.resize());
 
 createGameLoop({
   stepSeconds: defaultSettings.stepSeconds,
   advance: () => world.advance(),
-  onFrame: ({ realSeconds }) => renderer.draw(world.state, camera.update(realSeconds)),
+  onFrame: ({ realSeconds, stepProgress }) =>
+    renderer.draw(world.state, camera.update(realSeconds), stepProgress),
 }).start();

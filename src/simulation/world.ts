@@ -1,8 +1,12 @@
+import { foundCamp } from './camp';
+import { createGrid } from './grid';
 import { generateMap } from './mapgen';
+import { Pathfinder } from './pathfinding';
 import { createRandom } from './random';
 import { resolveSettings } from './settings';
 import type { DeepPartial, Settings } from './settings';
-import type { WorldState } from './state';
+import type { Building, WorldState } from './state';
+import { Villagers } from './villagers';
 
 /**
  * A running world. Together with `createWorld`, this is the whole Simulation
@@ -29,18 +33,33 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
   const resolved = resolveSettings(settings);
   const random = createRandom(seed);
   const map = generateMap(resolved.map, random);
+  const grid = createGrid(resolved.map, map.heights);
+
+  const buildings: Building[] = [];
+  const camp = foundCamp(buildings.length, resolved.camp, resolved.map, grid, map.trees, map.berryBushes, random);
+  const pathfinder = new Pathfinder(grid, resolved.movement);
+  const villagers = new Villagers(resolved.villagers, resolved.stepSeconds, grid, pathfinder, random);
+  if (camp) {
+    buildings.push(camp);
+    villagers.settle(camp, resolved.camp.clearingRadius);
+  }
 
   const state: Mutable<WorldState> = {
     step: 0,
     terrain: { size: resolved.map.size, heights: map.heights, waterLevel: resolved.map.waterLevel },
     trees: map.trees,
     berryBushes: map.berryBushes,
+    walkBlocked: grid.walkBlocked,
+    buildBlocked: grid.buildBlocked,
+    buildings,
+    villagers: villagers.list,
   };
 
   return {
     state,
     advance() {
       state.step += 1;
+      villagers.advance();
     },
   };
 }
