@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorld, terrainHeightAt } from '../src/simulation';
 import type { Building, Terrain, World, WorldState } from '../src/simulation';
 
@@ -173,6 +173,10 @@ describe('Villagers choosing a route', () => {
 });
 
 describe('the same seed', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('gives the same People, doing the same things, step after step', () => {
     const first = createWorld(11);
     const second = createWorld(11);
@@ -197,5 +201,21 @@ describe('the same seed', () => {
 
     expect(second.buildings).not.toEqual(first.buildings);
     expect(second.villagers).not.toEqual(first.villagers);
+  });
+
+  it('never consults the system clock or the global random source while Villagers walk', () => {
+    const forbidden = (name: string) => () => {
+      throw new Error(`the Simulation used ${name}`);
+    };
+    vi.spyOn(Math, 'random').mockImplementation(forbidden('Math.random'));
+    vi.spyOn(Date, 'now').mockImplementation(forbidden('Date.now'));
+    vi.spyOn(performance, 'now').mockImplementation(forbidden('performance.now'));
+
+    const world = createWorld(11);
+    const start = world.state.villagers.map((villager) => ({ x: villager.x, y: villager.y }));
+    for (let step = 0; step < 600; step++) world.advance();
+
+    const moved = world.state.villagers.filter((villager, index) => villager.x !== start[index].x);
+    expect(moved.length).toBeGreaterThan(0);
   });
 });
