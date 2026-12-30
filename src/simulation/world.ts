@@ -50,7 +50,16 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
   const camp = foundCamp(buildings.length, resolved.camp, resolved.map, grid, map.trees, map.berryBushes, random);
   const trails = new TrailField(resolved.trails, resolved.stepSeconds, grid);
   const pathfinder = new Pathfinder(grid, resolved.movement, trails);
-  const villagers = new Villagers(resolved.villagers, resolved.stepSeconds, grid, pathfinder, trails, random);
+  const villagers = new Villagers(
+    resolved.villagers,
+    resolved.stepSeconds,
+    grid,
+    pathfinder,
+    trails,
+    random,
+    resolved.needs,
+    clock.state,
+  );
   if (camp) {
     buildings.push(camp);
     villagers.settle(camp, resolved.camp.clearingRadius);

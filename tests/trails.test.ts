@@ -37,6 +37,12 @@ function sum(values: Iterable<number>): number {
   return total;
 }
 
+/** No night and no Needs: Villagers do nothing but stroll near the Camp. */
+const nothingToDo = {
+  clock: { nightLengthSeconds: 0 },
+  needs: { startingLevelMax: 0, hungerPerSecond: 0, tirednessPerSecond: 0 },
+};
+
 describe('the ground Villagers walk on', () => {
   it('gets worn with every metre walked, and nowhere else', () => {
     const world = createWorld(1, {
@@ -64,6 +70,7 @@ describe('the ground Villagers walk on', () => {
    * same narrow ring of ground, and then stands still for good.
    */
   const busyThenQuiet = {
+    ...nothingToDo,
     map: { size: 256 },
     villagers: { startingCount: 60, strollRadius: 6, strollMinPauseSeconds: 1e6, strollMaxPauseSeconds: 60 },
   };
@@ -117,14 +124,26 @@ describe('the ground Villagers walk on', () => {
 });
 
 describe('Villagers walking on a Trail', () => {
-  it.each([1.5, 2])('go %d times as fast as on other ground', (speedFactor) => {
+  it.each([
+    { speedFactor: 1.5, starving: false },
+    { speedFactor: 2, starving: false },
+    { speedFactor: 1.5, starving: true },
+  ])('go $speedFactor times as fast as on other ground (starving: $starving)', ({ speedFactor, starving }) => {
+    // Starving Villagers walk at half speed. With no Berries, one second is enough to starve here.
+    const needs = starving ? { hungerPerSecond: 1, starvingSpeedFactor: 0.5, tirednessPerSecond: 0 } : nothingToDo.needs;
     const world = createWorld(1, {
+      clock: nothingToDo.clock,
+      needs,
+      camp: { startingBerries: 0 },
       stepSeconds: 0.1,
       map: { size: 256 },
       villagers: { startingCount: 40, walkSpeed: 2, strollRadius: 12, strollMinPauseSeconds: 0, strollMaxPauseSeconds: 2 },
       trails: { speedFactor, threshold: 6 },
     });
     const { terrain, villagers, trails } = world.state;
+    for (let step = 0; step < 20; step++) world.advance();
+    expect(villagers.every((villager) => villager.starving === starving)).toBe(true);
+
     const stepsOnTrail: number[] = [];
     const stepsElsewhere: number[] = [];
     for (let step = 0; step < 2000; step++) {
@@ -144,13 +163,14 @@ describe('Villagers walking on a Trail', () => {
       });
     }
 
-    // 2 m/s for 0.1 s is 0.2 m. Steps that turn a corner or arrive are shorter, never longer.
+    // 2 m/s for 0.1 s is 0.2 m, or half of that. Steps that turn a corner or arrive are shorter, never longer.
+    const metresElsewhere = starving ? 0.1 : 0.2;
     expect(stepsElsewhere.length).toBeGreaterThan(1000);
-    expect(Math.max(...stepsElsewhere)).toBeCloseTo(0.2, 6);
-    expect(median(stepsElsewhere)).toBeCloseTo(0.2, 6);
+    expect(Math.max(...stepsElsewhere)).toBeCloseTo(metresElsewhere, 6);
+    expect(median(stepsElsewhere)).toBeCloseTo(metresElsewhere, 6);
     expect(stepsOnTrail.length).toBeGreaterThan(1000);
-    expect(Math.max(...stepsOnTrail)).toBeCloseTo(0.2 * speedFactor, 6);
-    expect(median(stepsOnTrail)).toBeCloseTo(0.2 * speedFactor, 6);
+    expect(Math.max(...stepsOnTrail)).toBeCloseTo(metresElsewhere * speedFactor, 6);
+    expect(median(stepsOnTrail)).toBeCloseTo(metresElsewhere * speedFactor, 6);
   });
 });
 
@@ -169,6 +189,7 @@ describe('Villagers choosing a route', () => {
    */
   function watchWalks(speedFactor: number): Walk[] {
     const world = createWorld(1, {
+      ...nothingToDo,
       map: { size: 256 },
       villagers: { startingCount: 40, walkSpeed: 4, strollRadius: 40, strollMinPauseSeconds: 0, strollMaxPauseSeconds: 1 },
       movement: { slopeCost: 0 },

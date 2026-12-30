@@ -23,12 +23,14 @@ export interface VillagersLayer {
 
 const BODY_RADIUS = 0.32;
 const BODY_HEIGHT = 1.7;
-const TUNIC = 0xf2e3c2;
+const TUNIC = new THREE.Color(0xf2e3c2);
+/** A starving Villager is drawn in this colour, to stand out from the others. */
+const STARVING = new THREE.Color(0xc23b22);
 
 export function createVillagersLayer(): VillagersLayer {
   const object = new THREE.Group();
   const geometry = new THREE.CapsuleGeometry(BODY_RADIUS, BODY_HEIGHT - 2 * BODY_RADIUS, 3, 8).translate(0, BODY_HEIGHT / 2, 0);
-  const material = new THREE.MeshStandardMaterial({ color: TUNIC, roughness: 1, metalness: 0, flatShading: true });
+  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, flatShading: true });
   const matrix = new THREE.Matrix4();
 
   let mesh: THREE.InstancedMesh | null = null;
@@ -97,9 +99,11 @@ export function createVillagersLayer(): VillagersLayer {
         const y = from[index * 2 + 1] + (to[index * 2 + 1] - from[index * 2 + 1]) * progress;
         matrix.makeTranslation(x, terrainHeightAt(terrain, x, y), y);
         mesh.setMatrixAt(index, matrix);
+        mesh.setColorAt(index, villagers[index].starving ? STARVING : TUNIC);
       }
       mesh.count = villagers.length;
       mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
   };
 }

@@ -107,10 +107,11 @@ export type Resource = 'wood' | 'berries';
 export type ResourceCounts = { readonly [R in Resource]: number };
 
 /**
- * What a Villager is doing. An idle Villager has nothing to do and strolls
- * around the Camp. More activities come with later work.
+ * What a Villager is doing, the walk there included. An idle Villager has
+ * nothing to do and strolls around the Camp. More activities come with later
+ * work.
  */
-export type VillagerActivity = 'idle';
+export type VillagerActivity = 'idle' | 'eat' | 'rest';
 
 /** A member of the People. There are no children yet, so every Villager is an adult. */
 export interface Villager {
@@ -118,4 +119,10 @@ export interface Villager {
   readonly x: number;
   readonly y: number;
   readonly activity: VillagerActivity;
+  /** The Need for food, from 0 (just fed) to 1 (starving). */
+  readonly hunger: number;
+  /** Whether hunger is at its highest. A starving Villager is slow, but keeps going and does not die. */
+  readonly starving: boolean;
+  /** The Need for rest, from 0 (rested) to 1 (exhausted). */
+  readonly tiredness: number;
 }
