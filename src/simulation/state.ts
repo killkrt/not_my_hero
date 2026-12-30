@@ -1,3 +1,5 @@
+import type { ZoneField } from './zones';
+
 /**
  * The read-only state of a world: everything the Renderer and the HUD may
  * know. Only the Simulation changes it.
@@ -23,6 +25,8 @@ export interface WorldState {
   /** Every Building in the world. The Camp is one of them. */
   readonly buildings: readonly Building[];
   readonly villagers: readonly Villager[];
+  /** Hidden-grid field: which Zone Type, if any, each cell has. */
+  readonly zones: ZoneField;
 }
 
 /**

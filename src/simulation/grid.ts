@@ -4,8 +4,8 @@ import type { MapSettings } from './settings';
  * The hidden grid (ADR 0001): the per-cell fields under the free-form world.
  * Cell (cx, cy) is at index `cy * size + cx` in every field.
  *
- * Fields added by later work (Zone Type, Trail wear) belong here too, side by
- * side with the ones below.
+ * Fields added by later work (Trail wear) belong here too, side by side with
+ * the ones below.
  */
 export interface Grid {
   /** Cells per side. Cells are 1 m wide. */
@@ -16,6 +16,8 @@ export interface Grid {
   readonly walkBlocked: Uint8Array;
   /** 1 where no Building can stand: water and Building footprints. */
   readonly buildBlocked: Uint8Array;
+  /** The Zone Type of each cell, as a code: see `zones.ts`. 0 where there is no Zone. */
+  readonly zones: Uint8Array;
 }
 
 /** The grid of a new map: water blocks walking and building, the rest is free. */
@@ -29,7 +31,7 @@ export function createGrid(settings: MapSettings, heights: Float32Array): Grid {
       buildBlocked[cell] = 1;
     }
   }
-  return { size, heights, walkBlocked, buildBlocked };
+  return { size, heights, walkBlocked, buildBlocked, zones: new Uint8Array(size * size) };
 }
 
 /** Whether a free position is inside the map. */
