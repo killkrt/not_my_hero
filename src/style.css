@@ -38,3 +38,70 @@ body {
   opacity: 0.8;
   font-size: 12px;
 }
+
+/* The time panel: status display, time controls, language switch. */
+#time-panel {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(20, 24, 28, 0.62);
+  color: #f2f2ee;
+  font-size: 14px;
+  user-select: none;
+}
+
+.status-display {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.status-light {
+  width: 1em;
+  text-align: center;
+}
+
+.time-controls,
+.language-switch {
+  display: flex;
+  gap: 2px;
+}
+
+#time-panel button {
+  min-width: 30px;
+  padding: 3px 7px;
+  border: 1px solid rgba(242, 242, 238, 0.35);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+#time-panel button:hover {
+  background: rgba(242, 242, 238, 0.18);
+}
+
+#time-panel button[aria-pressed='true'] {
+  background: #f2f2ee;
+  color: #14181c;
+}
+
+/* While paused, the chosen speed stays marked, but more quietly than the pause button. */
+#time-panel .is-paused button[aria-pressed='true']:not(.pause-button) {
+  background: rgba(242, 242, 238, 0.35);
+  color: inherit;
+}

@@ -18,6 +18,6 @@
 export { createWorld } from './world';
 export type { World } from './world';
 export { defaultSettings } from './settings';
-export type { DeepPartial, MapSettings, Settings } from './settings';
+export type { ClockSettings, DeepPartial, MapSettings, Settings } from './settings';
 export { terrainHeightAt } from './terrain';
-export type { BerryBush, Terrain, Tree, WorldState } from './state';
+export type { BerryBush, Clock, Terrain, Tree, WorldState } from './state';
