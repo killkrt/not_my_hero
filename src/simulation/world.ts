@@ -1,8 +1,10 @@
+import type { Intervention } from './interventions';
 import { generateMap } from './mapgen';
 import { createRandom } from './random';
 import { resolveSettings } from './settings';
 import type { DeepPartial, Settings } from './settings';
 import type { WorldState } from './state';
+import { createZoneField, NO_ZONE, stampZone, zoneCodes } from './zones';
 
 /**
  * A running world. Together with `createWorld`, this is the whole Simulation
@@ -16,6 +18,11 @@ export interface World {
   readonly state: WorldState;
   /** Advance the world by exactly one fixed step. */
   advance(): void;
+  /**
+   * Submit an Intervention. It takes effect at once, without waiting for the
+   * next step, so it also works while the game is paused.
+   */
+  submit(intervention: Intervention): void;
 }
 
 /** The state as the Simulation itself sees it: the same facts, but writable. */
@@ -30,17 +37,31 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
   const random = createRandom(seed);
   const map = generateMap(resolved.map, random);
 
+  const zones = createZoneField(resolved.map.size);
+
   const state: Mutable<WorldState> = {
     step: 0,
     terrain: { size: resolved.map.size, heights: map.heights, waterLevel: resolved.map.waterLevel },
     trees: map.trees,
     berryBushes: map.berryBushes,
+    zones,
   };
 
   return {
     state,
     advance() {
       state.step += 1;
+    },
+    submit(intervention) {
+      const { x, y, radius } = intervention;
+      switch (intervention.kind) {
+        case 'paintZone':
+          stampZone(zones, state.terrain, x, y, radius, zoneCodes[intervention.zoneType]);
+          break;
+        case 'eraseZone':
+          stampZone(zones, state.terrain, x, y, radius, NO_ZONE);
+          break;
+      }
     },
   };
 }

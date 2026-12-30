@@ -4,7 +4,7 @@
  * Its interface has four parts and nothing else:
  *
  * 1. Create a world from a seed and settings: `createWorld`.
- * 2. Submit an Intervention.
+ * 2. Submit an Intervention: `world.submit(intervention)`.
  * 3. Advance by exactly one fixed step: `world.advance()`.
  * 4. Read the state, read-only: `world.state`.
  *
@@ -21,3 +21,6 @@ export { defaultSettings } from './settings';
 export type { DeepPartial, MapSettings, Settings } from './settings';
 export { terrainHeightAt } from './terrain';
 export type { BerryBush, Terrain, Tree, WorldState } from './state';
+export { NO_ZONE, zoneCodes, zoneTypeAt } from './zones';
+export type { ZoneField, ZoneType } from './zones';
+export type { EraseZone, Intervention, PaintZone } from './interventions';

@@ -1,3 +1,5 @@
+import type { ZoneField } from './zones';
+
 /**
  * The read-only state of a world: everything the Renderer and the HUD may
  * know. Only the Simulation changes it.
@@ -12,6 +14,8 @@ export interface WorldState {
   readonly terrain: Terrain;
   readonly trees: readonly Tree[];
   readonly berryBushes: readonly BerryBush[];
+  /** Which Zone Type, if any, each cell of the hidden grid has. */
+  readonly zones: ZoneField;
 }
 
 export interface Terrain {

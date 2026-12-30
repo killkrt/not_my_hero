@@ -6,10 +6,20 @@ const texts = {
   en: {
     seed: 'Seed',
     cameraHelp: 'Move: W A S D or arrows · Rotate: Q E or right-drag · Zoom: wheel or Z X',
+    zoneHousing: 'Housing',
+    zoneForaging: 'Foraging',
+    brushEraser: 'Eraser',
+    brushSize: 'Brush size',
+    brushHelp: 'Paint Zones: pick one, then left-drag on the land · Put the brush away: Esc',
   },
   it: {
     seed: 'Seme',
     cameraHelp: 'Muovi: W A S D o frecce · Ruota: Q E o trascina col tasto destro · Zoom: rotella o Z X',
+    zoneHousing: 'Abitazioni',
+    zoneForaging: 'Raccolta',
+    brushEraser: 'Gomma',
+    brushSize: 'Pennello',
+    brushHelp: 'Dipingi le Zone: scegline una, poi trascina col tasto sinistro sul terreno · Riponi il pennello: Esc',
   },
 } as const;
 
