@@ -1,0 +1,46 @@
+import { generateMap } from './mapgen';
+import { createRandom } from './random';
+import { resolveSettings } from './settings';
+import type { DeepPartial, Settings } from './settings';
+import type { WorldState } from './state';
+
+/**
+ * A running world. Together with `createWorld`, this is the whole Simulation
+ * interface: create, submit an Intervention, advance, read the state.
+ */
+export interface World {
+  /**
+   * Read the state. It is read-only for everyone but the Simulation, and it is
+   * always current: the same object shows the world after every step.
+   */
+  readonly state: WorldState;
+  /** Advance the world by exactly one fixed step. */
+  advance(): void;
+}
+
+/** The state as the Simulation itself sees it: the same facts, but writable. */
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/**
+ * Create a world from a seed and settings. Settings left out take their
+ * default. The same seed and settings always give the same world.
+ */
+export function createWorld(seed: number, settings: DeepPartial<Settings> = {}): World {
+  const resolved = resolveSettings(settings);
+  const random = createRandom(seed);
+  const map = generateMap(resolved.map, random);
+
+  const state: Mutable<WorldState> = {
+    step: 0,
+    terrain: { size: resolved.map.size, heights: map.heights, waterLevel: resolved.map.waterLevel },
+    trees: map.trees,
+    berryBushes: map.berryBushes,
+  };
+
+  return {
+    state,
+    advance() {
+      state.step += 1;
+    },
+  };
+}

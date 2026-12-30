@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Test and tool caches
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Agent worktrees
+.claude/worktrees/
+
+# Local environment and editor files
+.env
+.env.*
+.DS_Store
+*.log

@@ -1,0 +1,10 @@
+{
+  // Type-checks the Simulation on its own, without the DOM library, so that
+  // any use of the browser from inside the Simulation fails `npm run typecheck`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/simulation"]
+}
