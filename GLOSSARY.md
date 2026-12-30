@@ -64,6 +64,10 @@ _Avoid_: Town hall, base, headquarters
 A structure that Villagers decide to build inside a Zone, at a cost in Resources. A Deity never places one.
 _Avoid_: Structure, construction
 
+**Building Site** (_it._ Cantiere):
+A Building that Villagers have started but not finished: it waits for the Resources it costs, then for the work.
+_Avoid_: Construction, foundation, blueprint
+
 **Resource** (_it._ Risorsa):
 A physical good that exists at a precise place in the world and is carried by Villagers. A Raw Resource is gathered; a Processed Resource comes out of a Building.
 _Avoid_: Material, item, goods
