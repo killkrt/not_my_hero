@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { terrainHeightAt } from '../simulation';
-import type { WorldState } from '../simulation';
+import type { Resource, WorldState } from '../simulation';
 
 /**
  * Villagers as placeholder figures, drawn with instancing: one draw call,
@@ -27,13 +27,18 @@ const TUNIC = new THREE.Color(0xf2e3c2);
 /** A starving Villager is drawn in this colour, to stand out from the others. */
 const STARVING = new THREE.Color(0xc23b22);
 
+/** What a Villager carries is drawn as a log in this colour, held in front of its chest. */
+const loadColors: Record<Resource, THREE.Color> = { wood: new THREE.Color(0x7a4a24), berries: new THREE.Color(0x9c2a5b) };
+
 export function createVillagersLayer(): VillagersLayer {
   const object = new THREE.Group();
   const geometry = new THREE.CapsuleGeometry(BODY_RADIUS, BODY_HEIGHT - 2 * BODY_RADIUS, 3, 8).translate(0, BODY_HEIGHT / 2, 0);
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, flatShading: true });
+  const loadGeometry = new THREE.CylinderGeometry(0.15, 0.15, 1.3, 6).rotateZ(Math.PI / 2).translate(0, 1.15, BODY_RADIUS + 0.12);
   const matrix = new THREE.Matrix4();
 
   let mesh: THREE.InstancedMesh | null = null;
+  let loads: THREE.InstancedMesh | null = null;
   let capacity = 0;
 
   // Where each Villager was at the step drawn before (`from`) and at the step drawn now (`to`), as x, y pairs.
@@ -81,29 +86,41 @@ export function createVillagersLayer(): VillagersLayer {
       const { terrain, villagers } = state;
       if (state.step !== stepDrawn || villagers.length !== known) remember(state);
 
-      if (!mesh || villagers.length > capacity) {
-        if (mesh) {
-          object.remove(mesh);
-          mesh.dispose();
+      if (!mesh || !loads || villagers.length > capacity) {
+        for (const old of [mesh, loads]) {
+          if (!old) continue;
+          object.remove(old);
+          old.dispose();
         }
         capacity = Math.max(16, Math.ceil(villagers.length * 1.25));
         mesh = new THREE.InstancedMesh(geometry, material, capacity);
+        loads = new THREE.InstancedMesh(loadGeometry, material, capacity);
         // Villagers walk all over the map, so the shape's own bounds say nothing useful.
         mesh.frustumCulled = false;
-        object.add(mesh);
+        loads.frustumCulled = false;
+        object.add(mesh, loads);
       }
 
       const progress = Math.min(Math.max(stepProgress, 0), 1);
+      let loadCount = 0;
       for (let index = 0; index < villagers.length; index++) {
         const x = from[index * 2] + (to[index * 2] - from[index * 2]) * progress;
         const y = from[index * 2 + 1] + (to[index * 2 + 1] - from[index * 2 + 1]) * progress;
         matrix.makeTranslation(x, terrainHeightAt(terrain, x, y), y);
         mesh.setMatrixAt(index, matrix);
         mesh.setColorAt(index, villagers[index].starving ? STARVING : TUNIC);
+        const { carrying } = villagers[index];
+        if (!carrying) continue;
+        loads.setMatrixAt(loadCount, matrix);
+        loads.setColorAt(loadCount, loadColors[carrying]);
+        loadCount += 1;
       }
       mesh.count = villagers.length;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      loads.count = loadCount;
+      for (const { instanceMatrix, instanceColor } of [mesh, loads]) {
+        instanceMatrix.needsUpdate = true;
+        if (instanceColor) instanceColor.needsUpdate = true;
+      }
     },
   };
 }

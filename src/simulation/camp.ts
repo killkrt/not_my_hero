@@ -1,4 +1,4 @@
-import { rotationOf, stampFootprint } from './grid';
+import { pickDirection, rotationOf, stampFootprint } from './grid';
 import type { Grid } from './grid';
 import type { Random } from './random';
 import type { CampSettings, MapSettings } from './settings';
@@ -39,19 +39,10 @@ export function foundCamp(
     width,
     depth,
     resources: { wood: settings.startingWood, berries: settings.startingBerries },
+    woodCost: 0,
+    progress: 1,
+    room: 0,
   };
-}
-
-/** A random direction of length 1. No trigonometry, so it is the same on every machine. */
-function pickDirection(random: Random): Spot {
-  for (;;) {
-    const x = random.next() * 2 - 1;
-    const y = random.next() * 2 - 1;
-    const lengthSquared = x * x + y * y;
-    if (lengthSquared > 1 || lengthSquared < 0.01) continue;
-    const length = Math.sqrt(lengthSquared);
-    return { x: x / length, y: y / length };
-  }
 }
 
 /**

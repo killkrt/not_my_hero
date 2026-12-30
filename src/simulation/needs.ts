@@ -1,6 +1,7 @@
 import type { Activity, Exertion } from './activities';
+import type { Homes } from './homes';
 import type { NeedSettings } from './settings';
-import type { Building, Clock } from './state';
+import type { Building, Clock, Villager } from './state';
 import { takeResource } from './stock';
 import type { Errand, MutableVillager, Walker } from './villagers';
 
@@ -21,7 +22,14 @@ function tirednessPerSecond(exertion: Exertion, settings: NeedSettings): number 
       return settings.tirednessPerSecond;
     case 'restingAtCamp':
       return -settings.restAtCampPerSecond;
+    case 'restingAtHome':
+      return -settings.restAtHomePerSecond;
   }
+}
+
+/** How fast a Villager does things now, as a share of its normal speed: a starving one is slow at everything. */
+export function paceOf(villager: Villager, settings: NeedSettings): number {
+  return villager.starving ? settings.starvingSpeedFactor : 1;
 }
 
 /** A Need has a level from 0 to 1. */
@@ -60,8 +68,9 @@ export class Eat implements Activity {
 }
 
 /**
- * A tired Villager walks to the Camp and rests there until it is rested. At
- * night every Villager does, tired or not, and gets up in the morning.
+ * A tired Villager walks to its Home and rests there until it is rested. At
+ * night every Villager does, tired or not, and gets up in the morning. Those
+ * without a Home rest at the Camp, which takes longer.
  */
 export class Rest implements Activity {
   readonly name = 'rest';
@@ -73,6 +82,7 @@ export class Rest implements Activity {
     private readonly camp: Building,
     private readonly walker: Walker,
     private readonly clock: Clock,
+    private readonly homes: Homes,
   ) {}
 
   /** Also keeps note of who is recovering, so it must be asked at every step, as `mostUrgent` does. */
@@ -91,6 +101,8 @@ export class Rest implements Activity {
   }
 
   act(villager: MutableVillager, errand: Errand): Exertion {
-    return this.walker.goBeside(villager, errand, this.camp) ? 'restingAtCamp' : 'awake';
+    const home = this.homes.homeOf(villager);
+    if (!this.walker.goBeside(villager, errand, home ?? this.camp)) return 'awake';
+    return home ? 'restingAtHome' : 'restingAtCamp';
   }
 }

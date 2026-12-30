@@ -19,13 +19,17 @@ export { createWorld } from './world';
 export type { World } from './world';
 export { defaultSettings } from './settings';
 export type {
+  BuildingSettings,
+  BuildingsSettings,
   CampSettings,
   ClockSettings,
+  ConstructionSettings,
   DeepPartial,
   MapSettings,
   MovementSettings,
   NeedSettings,
   Settings,
+  SitePreferences,
   TrailSettings,
   VillagerSettings,
 } from './settings';

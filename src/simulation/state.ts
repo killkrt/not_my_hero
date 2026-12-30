@@ -81,8 +81,14 @@ export interface BerryBush {
 }
 
 /** What a Building is. More types come with later work. */
-export type BuildingType = 'camp';
+export type BuildingType = 'camp' | 'home';
 
+/**
+ * A Building, or a Building Site: a Building that is not finished yet
+ * (`progress` below 1). A Building Site first waits for all the Wood it costs,
+ * which it holds in `resources`; then the Villagers build it, and `progress`
+ * rises. The Wood is used up when the Building is finished.
+ */
 export interface Building {
   readonly id: number;
   readonly type: BuildingType;
@@ -99,6 +105,12 @@ export interface Building {
   readonly depth: number;
   /** Units of each Resource the Building holds. */
   readonly resources: ResourceCounts;
+  /** Units of Wood it takes to build. */
+  readonly woodCost: number;
+  /** How much of the building work is done, from 0 to 1. At 1, and only then, the Building is finished. */
+  readonly progress: number;
+  /** How many Villagers can live there. 0 for a Building that is not a Home. */
+  readonly room: number;
 }
 
 /** A kind of Resource. More kinds come with later work. */
@@ -111,7 +123,7 @@ export type ResourceCounts = { readonly [R in Resource]: number };
  * nothing to do and strolls around the Camp. More activities come with later
  * work.
  */
-export type VillagerActivity = 'idle' | 'eat' | 'rest';
+export type VillagerActivity = 'idle' | 'eat' | 'rest' | 'haul' | 'build';
 
 /** A member of the People. There are no children yet, so every Villager is an adult. */
 export interface Villager {
@@ -125,4 +137,8 @@ export interface Villager {
   readonly starving: boolean;
   /** The Need for rest, from 0 (rested) to 1 (exhausted). */
   readonly tiredness: number;
+  /** The id of the Home the Villager lives in, or null when it has none. */
+  readonly home: number | null;
+  /** What the Villager has in its hands: one unit of a Resource, or null when they are empty. */
+  readonly carrying: Resource | null;
 }

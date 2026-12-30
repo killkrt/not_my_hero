@@ -1,12 +1,12 @@
 import { mostUrgent } from './activities';
 import type { Activity, Exertion } from './activities';
-import { cellAt, isInsideMap } from './grid';
-import type { Grid } from './grid';
-import { Eat, passNeeds, Rest } from './needs';
+import { cellAt, isInsideMap, nearestWalkableCell } from './grid';
+import type { Footprint, Grid } from './grid';
+import { paceOf, passNeeds } from './needs';
 import type { Path, Pathfinder } from './pathfinding';
 import type { Random } from './random';
 import type { NeedSettings, VillagerSettings } from './settings';
-import type { Building, Clock, Villager } from './state';
+import type { Building, Villager } from './state';
 import type { TrailField } from './trails';
 
 /** A Villager as the Simulation itself sees it: the same facts, but writable. */
@@ -14,6 +14,10 @@ export type MutableVillager = { -readonly [K in keyof Villager]: Villager[K] };
 
 /** What the Simulation keeps about a Villager and the state does not show. */
 export interface Errand {
+  /** What the Villager did at the step before. */
+  activity: Activity | null;
+  /** The Building the route in `path` leads to, or null when it leads elsewhere. */
+  destination: Building | null;
   /** The route being walked, or null when the Villager stands still. */
   path: Path | null;
   /** Where in `path` the next waypoint is. */
@@ -26,8 +30,8 @@ export interface Errand {
 export interface Walker {
   /**
    * Bring the Villager beside a Building, one step at a time. Returns true
-   * when it stands there. An activity that goes to one Building after another
-   * calls this for the next one only once it has arrived at the one before.
+   * when it stands there. Asked for another Building than at the step before,
+   * it turns to that one at once.
    */
   goBeside(villager: MutableVillager, errand: Errand, building: Building): boolean;
 }
@@ -66,15 +70,17 @@ export class Villagers implements Walker {
     private readonly trails: TrailField,
     private readonly random: Random,
     private readonly needs: NeedSettings,
-    private readonly clock: Clock,
   ) {}
 
-  /** Put the starting Villagers beside the Camp: on free ground at most `radius` metres from its centre. */
-  settle(camp: Building, radius: number): void {
+  /**
+   * Put the starting Villagers beside the Camp: on free ground at most `radius`
+   * metres from its centre. `activities` is all they can choose to do.
+   */
+  settle(camp: Building, radius: number, activities: readonly Activity[]): void {
     this.camp = camp;
-    this.activities = [new Eat(this.needs, camp, this), new Rest(this.needs, camp, this, this.clock)];
+    this.activities = activities;
     for (let count = 0; count < this.settings.startingCount; count++) {
-      const spot = this.pickFreeSpot(camp.x, camp.y, radius);
+      const spot = this.pickFreeSpot(camp.x, camp.y, radius, camp);
       if (!spot) continue;
       this.list.push({
         id: this.list.length,
@@ -84,14 +90,23 @@ export class Villagers implements Walker {
         hunger: this.random.next() * this.needs.startingLevelMax,
         starving: false,
         tiredness: this.random.next() * this.needs.startingLevelMax,
+        home: null,
+        carrying: null,
       });
       // Each one waits a different time before its first stroll, so they do not all set off together.
-      this.errands.push({ path: null, nextWaypoint: 0, pauseSteps: this.pickPauseSteps(0) });
+      this.errands.push({
+        activity: null,
+        destination: null,
+        path: null,
+        nextWaypoint: 0,
+        pauseSteps: this.pickPauseSteps(0),
+      });
     }
   }
 
   /** Let every Villager act for one step. */
   advance(): void {
+    this.pathfinder.beginStep();
     for (let index = 0; index < this.list.length; index++) {
       const villager = this.list[index];
       const errand = this.errands[index];
@@ -99,25 +114,64 @@ export class Villagers implements Walker {
       if (activity.name !== villager.activity) {
         villager.activity = activity.name;
         errand.path = null;
+        errand.activity?.interrupted?.(villager);
       }
-      const exertion = activity.act(villager, errand);
+      errand.activity = activity;
+      const isUnderBuilding = this.grid.walkBlocked[cellAt(this.grid, villager.x, villager.y)] !== 0;
+      const exertion = isUnderBuilding ? this.walkOut(villager, errand) : activity.act(villager, errand);
       passNeeds(villager, exertion, this.needs, this.stepSeconds);
     }
   }
 
+  /**
+   * A Building Site has appeared on this footprint. Those on their way across
+   * it have to find another route; those who stand on it walk out (`walkOut`).
+   */
+  makeWay({ x, y, width, depth }: Footprint): void {
+    // Two metres more than the footprint reaches, so that no route cuts a corner of it either.
+    const reach = Math.sqrt(width * width + depth * depth) / 2 + 2;
+    for (const errand of this.errands) {
+      const { path } = errand;
+      if (!path) continue;
+      for (let next = errand.nextWaypoint; next < path.length; next += 2) {
+        const dx = path[next] - x;
+        const dy = path[next + 1] - y;
+        if (dx * dx + dy * dy > reach * reach) continue;
+        errand.path = null;
+        break;
+      }
+    }
+  }
+
+  /** Walk for one step straight out from under a Building Site that has appeared on top of the Villager. */
+  private walkOut(villager: MutableVillager, errand: Errand): Exertion {
+    if (!errand.path) {
+      const cell = nearestWalkableCell(this.grid, villager.x, villager.y);
+      if (cell === null) return 'awake';
+      const cx = cell % this.grid.size;
+      errand.path = [cx + 0.5, (cell - cx) / this.grid.size + 0.5];
+      errand.nextWaypoint = 0;
+      errand.destination = null;
+    }
+    this.walk(villager, errand);
+    return 'awake';
+  }
+
   goBeside(villager: MutableVillager, errand: Errand, building: Building): boolean {
-    if (errand.path) {
+    if (errand.path && errand.destination === building) {
       this.walk(villager, errand);
       return false;
     }
+    errand.path = null;
     // Beside means within a circle a little wider than the footprint is from corner to corner.
     const { x, y, width, depth } = building;
     const radius = Math.sqrt(width * width + depth * depth) / 2 + this.settings.besideDistance;
     const dx = villager.x - x;
     const dy = villager.y - y;
     if (dx * dx + dy * dy <= radius * radius) return true;
-    const spot = this.pickFreeSpot(x, y, radius);
-    if (spot) this.walkTo(villager, errand, spot.x, spot.y);
+    if (this.pathfinder.isBusy) return false;
+    const spot = this.pickFreeSpot(x, y, radius, villager);
+    if (spot && this.walkTo(villager, errand, spot.x, spot.y)) errand.destination = building;
     return false;
   }
 
@@ -136,9 +190,9 @@ export class Villagers implements Walker {
 
   /** Set off for a random spot near the Camp. If the spot turns out unreachable, try another next step. */
   private stroll(villager: MutableVillager, errand: Errand): void {
-    if (!this.camp) return;
+    if (!this.camp || this.pathfinder.isBusy) return;
     const radius = this.settings.strollRadius;
-    const spot = this.pickFreeSpot(this.camp.x, this.camp.y, radius);
+    const spot = this.pickFreeSpot(this.camp.x, this.camp.y, radius, this.camp);
     if (!spot) return;
     // A stroll is short. Do not search half the map for a spot across the water.
     const side = 4 * radius + 8;
@@ -153,6 +207,7 @@ export class Villagers implements Walker {
     const path = this.pathfinder.findPath(villager.x, villager.y, x, y, maxCells);
     if (!path) return false;
     errand.path = path;
+    errand.destination = null;
     errand.nextWaypoint = 0;
     return true;
   }
@@ -184,8 +239,7 @@ export class Villagers implements Walker {
 
   /** How fast a Villager walks now, in metres per second. */
   private walkSpeed(villager: Villager): number {
-    const whenStarving = villager.starving ? this.needs.starvingSpeedFactor : 1;
-    return this.settings.walkSpeed * whenStarving * this.trails.speedFactorAt(villager.x, villager.y);
+    return this.settings.walkSpeed * paceOf(villager, this.needs) * this.trails.speedFactorAt(villager.x, villager.y);
   }
 
   /** How long a Villager stands still before it strolls on, in steps. */
@@ -195,16 +249,24 @@ export class Villagers implements Walker {
     return Math.round(seconds / this.stepSeconds);
   }
 
-  /** A random spot a Villager can stand on, at most `radius` metres from (x, y). */
-  private pickFreeSpot(x: number, y: number, radius: number): { x: number; y: number } | null {
+  /** A random spot at most `radius` metres from (x, y) that can be walked to from another position. */
+  private pickFreeSpot(
+    x: number,
+    y: number,
+    radius: number,
+    from: { readonly x: number; readonly y: number },
+  ): { x: number; y: number } | null {
     const { grid, random } = this;
+    const landmass = grid.landmass[cellAt(grid, from.x, from.y)];
     for (let attempt = 0; attempt < SPOT_ATTEMPTS; attempt++) {
       const dx = random.next() * 2 - 1;
       const dy = random.next() * 2 - 1;
       if (dx * dx + dy * dy > 1) continue;
       const spotX = x + dx * radius;
       const spotY = y + dy * radius;
-      if (!isInsideMap(grid, spotX, spotY) || grid.walkBlocked[cellAt(grid, spotX, spotY)]) continue;
+      if (!isInsideMap(grid, spotX, spotY)) continue;
+      const cell = cellAt(grid, spotX, spotY);
+      if (grid.walkBlocked[cell] || grid.landmass[cell] !== landmass) continue;
       return { x: spotX, y: spotY };
     }
     return null;

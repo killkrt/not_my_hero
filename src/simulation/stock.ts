@@ -10,3 +10,9 @@ export function takeResource(building: Building, resource: Resource): boolean {
   resources[resource] -= 1;
   return true;
 }
+
+/** Put one unit of a Resource into a Building. */
+export function putResource(building: Building, resource: Resource): void {
+  const resources: { [R in Resource]: number } = building.resources;
+  resources[resource] += 1;
+}

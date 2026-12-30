@@ -39,6 +39,13 @@ body {
   font-size: 12px;
 }
 
+/* The time panel is wide: on a window without room for both side by side, the HUD goes below it. */
+@media (max-width: 1500px) {
+  #hud {
+    top: 64px;
+  }
+}
+
 /* The time panel: status display, time controls, language switch. */
 #time-panel {
   position: fixed;

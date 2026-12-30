@@ -3,8 +3,8 @@ import { translate } from './i18n';
 
 /**
  * The status display: a few facts of the world, read from the Simulation
- * state and shown as text. For now the day number, the time of day, the
- * number of Villagers and the Berries at the Camp.
+ * state and shown as text: the day number, the time of day, the number of
+ * Villagers and of those without a Home, the Wood and the Berries at the Camp.
  */
 export interface StatusDisplay {
   /** Show the state as it is now. Call it every frame. */
@@ -23,6 +23,8 @@ export function createStatusDisplay(parent: HTMLElement): StatusDisplay {
   const time = addPart(root, 'status-time');
   const light = addPart(root, 'status-light');
   const villagers = addPart(root, 'status-villagers');
+  const withoutHome = addPart(root, 'status-without-home');
+  const wood = addPart(root, 'status-wood');
   const berries = addPart(root, 'status-berries');
   parent.append(root);
 
@@ -35,8 +37,11 @@ export function createStatusDisplay(parent: HTMLElement): StatusDisplay {
       const lightName = translate(clock.isNight ? 'night' : 'daylight');
       if (light.title !== lightName) light.title = lightName;
       setText(villagers, `${translate('villagers')}: ${people.length}`);
-      // A map with no place for a Camp has no Berries to show.
+      const homeless = people.filter((villager) => villager.home === null).length;
+      setText(withoutHome, `${translate('withoutHome')}: ${homeless}`);
+      // A map with no place for a Camp has no stock to show.
       const camp = buildings.find((building) => building.type === 'camp');
+      setText(wood, camp ? `${translate('campWood')}: ${camp.resources.wood}` : '');
       setText(berries, camp ? `${translate('campBerries')}: ${camp.resources.berries}` : '');
     },
   };

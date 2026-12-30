@@ -15,6 +15,8 @@ export interface Settings {
   readonly needs: NeedSettings;
   readonly movement: MovementSettings;
   readonly trails: TrailSettings;
+  readonly buildings: BuildingsSettings;
+  readonly construction: ConstructionSettings;
 }
 
 export interface ClockSettings {
@@ -119,6 +121,8 @@ export interface NeedSettings {
   readonly restedAt: number;
   /** How fast tiredness falls while resting at the Camp, per second. */
   readonly restAtCampPerSecond: number;
+  /** How fast tiredness falls while resting at Home, per second. */
+  readonly restAtHomePerSecond: number;
   /** How much the night adds to the urge to rest. Above 1, rest comes before any other Need. */
   readonly nightRestUrge: number;
 }
@@ -131,8 +135,18 @@ export interface MovementSettings {
    * climb or drop per metre: at 25, a slope of 20% doubles the cost.
    */
   readonly slopeCost: number;
-  /** A search for a route gives up after exploring this many cells. */
+  /**
+   * A search for a route gives up after exploring this many cells. By default
+   * that is the whole map: places that cannot be reached are known without
+   * searching, and giving up on one that can be would leave a Villager stranded.
+   */
   readonly maxSearchedCells: number;
+  /**
+   * Once the searches of one step have explored this many cells together, the
+   * Villagers who still need a route wait for the next step. It keeps a step
+   * short when everybody sets off at once, as at nightfall.
+   */
+  readonly searchedCellsPerStep: number;
 }
 
 /** How the ground wears where Villagers walk, and what a Trail does for them. */
@@ -147,6 +161,74 @@ export interface TrailSettings {
   readonly maxWear: number;
   /** How many times as fast as on other ground a Villager walks on a Trail. */
   readonly speedFactor: number;
+}
+
+/** What each Building type that Villagers build is like. */
+export interface BuildingsSettings {
+  readonly home: BuildingSettings;
+}
+
+export interface BuildingSettings {
+  /** Size of the footprint along the Building's own axis, in metres. */
+  readonly width: number;
+  /** Size of the footprint across the Building's own axis, in metres. */
+  readonly depth: number;
+  /** Units of Wood it takes to build. */
+  readonly woodCost: number;
+  /** How long building it takes one Villager, once all the Wood is there, in seconds. */
+  readonly workSeconds: number;
+  /** How many Villagers can live there. 0 for a Building that is not a Home. */
+  readonly room: number;
+  /** How much this Building type cares about each quality of a spot. */
+  readonly site: SitePreferences;
+}
+
+/**
+ * How much each quality of a spot counts when Villagers choose where to build.
+ * Every quality goes from 0 to 1 and is multiplied by its weight here; the spot
+ * with the highest sum wins. A weight of 0 means the quality does not matter.
+ */
+export interface SitePreferences {
+  /** Flat ground under the Building. */
+  readonly level: number;
+  readonly nearCamp: number;
+  /** A Trail beside the Building, but not under it. */
+  readonly nearTrails: number;
+  /** Open ground between the Building and the others. */
+  readonly apart: number;
+}
+
+/** How Villagers choose spots for Buildings, whatever the Building type. */
+export interface ConstructionSettings {
+  /** Shortest time between one start of a Building and the next, also when no spot was found, in seconds. */
+  readonly secondsBetweenStarts: number;
+  /** How many spots of a Zone are tried when looking for the best one. */
+  readonly spotsTried: number;
+  /** Largest difference in height under a Building, in metres. On steeper ground nothing is built. */
+  readonly maxHeightDifference: number;
+  /**
+   * Ground kept free of water and of other Buildings all around a Building, in
+   * metres. At 1.5 or more Villagers can always walk all the way around it, so
+   * no Building ever cuts a place off.
+   */
+  readonly clearance: number;
+  /** A Building with this much open ground around it, in metres, is as far apart from the others as it cares to be. */
+  readonly roomyGap: number;
+  /** At this distance from the Camp, in metres, closeness to it counts half as much as right beside it. */
+  readonly halfwayDistance: number;
+  /** A Trail further away than this, in metres, does not count as near. */
+  readonly trailReach: number;
+  /**
+   * How urgent it is to fetch Wood for a Building Site, and to deliver it once
+   * it is in hand. Like all work these are below the levels at which a Villager
+   * is hungry or tired, so that it eats and rests first.
+   */
+  readonly haulUrge: number;
+  readonly deliverUrge: number;
+  /** How urgent it is to build at a Building Site that has all its Wood. */
+  readonly buildUrge: number;
+  /** How many Villagers can build at the same Building Site at once. */
+  readonly buildersPerSite: number;
 }
 
 export const defaultSettings: Settings = {
@@ -201,11 +283,13 @@ export const defaultSettings: Settings = {
     tiredAt: 0.7,
     restedAt: 0.1,
     restAtCampPerSecond: 1 / 120,
+    restAtHomePerSecond: 1 / 60,
     nightRestUrge: 1.5,
   },
   movement: {
     slopeCost: 25,
-    maxSearchedCells: 200_000,
+    maxSearchedCells: 1024 * 1024,
+    searchedCellsPerStep: 40_000,
   },
   // With a Day of 240 s, a cell loses 3 wear a Day: one crossed more than 3
   // times a Day ends up a Trail. A Trail worn to the full and then left alone
@@ -216,6 +300,29 @@ export const defaultSettings: Settings = {
     threshold: 6,
     maxWear: 12,
     speedFactor: 1.4,
+  },
+  buildings: {
+    home: {
+      width: 6,
+      depth: 5,
+      woodCost: 10,
+      workSeconds: 90,
+      room: 4,
+      site: { level: 1, nearCamp: 1, nearTrails: 0.4, apart: 0.6 },
+    },
+  },
+  construction: {
+    secondsBetweenStarts: 2,
+    spotsTried: 200,
+    maxHeightDifference: 2.5,
+    clearance: 2,
+    roomyGap: 6,
+    halfwayDistance: 40,
+    trailReach: 10,
+    haulUrge: 0.3,
+    deliverUrge: 0.4,
+    buildUrge: 0.35,
+    buildersPerSite: 3,
   },
 };
 

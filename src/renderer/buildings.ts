@@ -4,7 +4,8 @@ import type { Building, BuildingType, WorldState } from '../simulation';
 
 /**
  * Buildings as placeholder shapes, one shape per Building, standing on its
- * footprint. For now the only Building is the Camp.
+ * footprint. A Building Site has a shape of its own, which rises as the work
+ * goes on and gives way to the Building's shape when it is finished.
  */
 export interface BuildingsLayer {
   readonly object: THREE.Object3D;
@@ -12,48 +13,77 @@ export interface BuildingsLayer {
   sync(state: WorldState): void;
 }
 
-/** How far a shape goes on below the ground at its centre, so that no gap shows on a slope. */
+/** How far a shape goes on below its floor, so that no gap shows on a slope. */
 const FOUNDATION = 3;
+
+/** The shape on screen for one Building. */
+interface DrawnBuilding {
+  readonly object: THREE.Object3D;
+  /** Make a Building Site show its Wood and its progress. Null for a finished Building: it does not change. */
+  readonly update: ((site: Building) => void) | null;
+}
 
 export function createBuildingsLayer(): BuildingsLayer {
   const object = new THREE.Group();
   /** The shape on screen for each Building, by Building id. */
-  const drawn = new Map<number, THREE.Object3D>();
+  const drawn = new Map<number, DrawnBuilding>();
+
+  function draw(building: Building, state: WorldState): DrawnBuilding {
+    const shape = building.progress < 1 ? buildSiteShape(building) : { object: shapes[building.type](building), update: null };
+    shape.object.position.set(building.x, floorHeight(building, state), building.y);
+    // Simulation rotation turns from east (+x) towards south (+y, Three.js +z); Three.js turns the other way.
+    shape.object.rotation.y = -building.rotation;
+    object.add(shape.object);
+    drawn.set(building.id, shape);
+    return shape;
+  }
+
+  function erase(id: number, shape: DrawnBuilding): void {
+    object.remove(shape.object);
+    shape.object.traverse((part) => {
+      if (part instanceof THREE.Mesh) part.geometry.dispose();
+    });
+    drawn.delete(id);
+  }
 
   return {
     object,
     sync(state) {
-      const { terrain, buildings } = state;
-      // Buildings do not move or change shape: only add the new ones and drop the ones that are gone.
-      if (drawn.size === buildings.length && buildings.every((building) => drawn.has(building.id))) return;
-
-      const standing = new Set<number>();
+      const { buildings } = state;
       for (const building of buildings) {
-        standing.add(building.id);
-        if (drawn.has(building.id)) continue;
-        const shape = buildShape(building);
-        shape.position.set(building.x, terrainHeightAt(terrain, building.x, building.y), building.y);
-        // Simulation rotation turns from east (+x) towards south (+y, Three.js +z); Three.js turns the other way.
-        shape.rotation.y = -building.rotation;
-        object.add(shape);
-        drawn.set(building.id, shape);
+        let shape = drawn.get(building.id);
+        // A finished Building Site makes room for the Building itself.
+        if (shape?.update && building.progress === 1) {
+          erase(building.id, shape);
+          shape = undefined;
+        }
+        shape ??= draw(building, state);
+        shape.update?.(building);
       }
-      for (const [id, shape] of drawn) {
-        if (standing.has(id)) continue;
-        object.remove(shape);
-        drawn.delete(id);
-      }
+      if (drawn.size === buildings.length) return;
+      const standing = new Set(buildings.map((building) => building.id));
+      for (const [id, shape] of drawn) if (!standing.has(id)) erase(id, shape);
     },
   };
 }
 
+/** The floor is level with the highest ground under the centre and the corners, so that no slope sticks out of it. */
+function floorHeight({ x, y, width, depth, rotation }: Building, { terrain }: WorldState): number {
+  let highest = terrainHeightAt(terrain, x, y);
+  for (const along of [-width / 2, width / 2]) {
+    for (const across of [-depth / 2, depth / 2]) {
+      const cornerX = x + along * Math.cos(rotation) - across * Math.sin(rotation);
+      const cornerY = y + along * Math.sin(rotation) + across * Math.cos(rotation);
+      highest = Math.max(highest, terrainHeightAt(terrain, cornerX, cornerY));
+    }
+  }
+  return highest;
+}
+
 const shapes: Record<BuildingType, (building: Building) => THREE.Object3D> = {
   camp: buildCampShape,
+  home: buildHomeShape,
 };
-
-function buildShape(building: Building): THREE.Object3D {
-  return shapes[building.type](building);
-}
 
 const CAMP_WALL_HEIGHT = 1.6;
 const CAMP_ROOF_HEIGHT = 2.6;
@@ -78,6 +108,102 @@ function buildCampShape(camp: Building): THREE.Object3D {
   return shape;
 }
 
+const HOME_WALL_HEIGHT = 2.2;
+const HOME_ROOF_HEIGHT = 2;
+const HOME_WALLS = 0xb98d5e;
+
+/** A Home: wooden walls under a thatched gable roof, with a door. */
+function buildHomeShape({ width, depth }: Building): THREE.Object3D {
+  const shape = new THREE.Group();
+  shape.add(block(width, HOME_WALL_HEIGHT + FOUNDATION, depth, HOME_WALLS, (HOME_WALL_HEIGHT - FOUNDATION) / 2));
+
+  // The gable, as a triangle across the depth, drawn out along the width.
+  const eaves = depth / 2 + 0.35;
+  const gable = new THREE.Shape([
+    new THREE.Vector2(-eaves, 0),
+    new THREE.Vector2(eaves, 0),
+    new THREE.Vector2(0, HOME_ROOF_HEIGHT),
+  ]);
+  const roofLength = width + 0.7;
+  const roof = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(gable, { depth: roofLength, bevelEnabled: false }).translate(0, 0, -roofLength / 2).rotateY(Math.PI / 2),
+    material(0xd9b64a),
+  );
+  roof.position.y = HOME_WALL_HEIGHT;
+  shape.add(roof);
+
+  const door = block(1, 1.7, 0.1, 0x5a3b22, 0.85);
+  door.position.z = depth / 2 + 0.05;
+  shape.add(door);
+  return shape;
+}
+
+const POST_HEIGHT = HOME_WALL_HEIGHT + 0.4;
+const LOG_RADIUS = 0.16;
+const LOGS_PER_LAYER = 4;
+
+/**
+ * A Building Site, whatever is going to stand there: bare earth with a post at
+ * each corner, the Wood delivered so far as a pile of logs, and walls that rise
+ * between the posts as the work goes on, while the pile goes down.
+ */
+function buildSiteShape({ width, depth, woodCost }: Building): DrawnBuilding {
+  const object = new THREE.Group();
+  object.add(block(width, FOUNDATION + 0.15, depth, 0x7d6247, (0.15 - FOUNDATION) / 2));
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const post = block(0.22, POST_HEIGHT, 0.22, 0xe0c48f, POST_HEIGHT / 2);
+      post.position.x = side * (width / 2 - 0.11);
+      post.position.z = end * (depth / 2 - 0.11);
+      object.add(post);
+    }
+  }
+
+  const walls = block(width - 0.2, 1, depth - 0.2, HOME_WALLS, 0);
+  object.add(walls);
+
+  const logs: THREE.Mesh[] = [];
+  const logLength = Math.min(2.2, width * 0.6);
+  for (let index = 0; index < woodCost; index++) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(LOG_RADIUS, LOG_RADIUS, logLength, 6).rotateZ(Math.PI / 2), material(0x8a5a33));
+    const inLayer = index % LOGS_PER_LAYER;
+    log.position.set(0, 0, (inLayer - (LOGS_PER_LAYER - 1) / 2) * LOG_RADIUS * 2.1);
+    logs.push(log);
+    object.add(log);
+  }
+
+  return {
+    object,
+    update(site) {
+      const height = HOME_WALL_HEIGHT * site.progress;
+      walls.visible = height > 0;
+      walls.scale.y = Math.max(height, 0.01);
+      walls.position.y = 0.15 + height / 2;
+      // The pile lies on top of what is built so far.
+      const logsLeft = Math.ceil(site.resources.wood * (1 - site.progress));
+      logs.forEach((log, index) => {
+        log.visible = index < logsLeft;
+        log.position.y = 0.15 + height + LOG_RADIUS + Math.floor(index / LOGS_PER_LAYER) * LOG_RADIUS * 2;
+      });
+    },
+  };
+}
+
+/** A box with its middle at height `y`. */
+function block(width: number, height: number, depth: number, color: number, y: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material(color));
+  mesh.position.y = y;
+  return mesh;
+}
+
+const materials = new Map<number, THREE.Material>();
+
+/** One material per colour, shared by all the shapes. */
 function material(color: number): THREE.Material {
-  return new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, flatShading: true });
+  let shared = materials.get(color);
+  if (!shared) {
+    shared = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, flatShading: true });
+    materials.set(color, shared);
+  }
+  return shared;
 }

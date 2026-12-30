@@ -47,6 +47,8 @@ export class Pathfinder {
   /** The number of the search that last settled the cell's cheapest cost. */
   private settledIn!: Uint32Array;
   private search = 0;
+  /** Cells explored by all the searches since the step began. */
+  private exploredThisStep = 0;
 
   // The cells still to explore, as a binary heap ordered by estimated total cost.
   private heapCell = new Int32Array(1024);
@@ -60,6 +62,16 @@ export class Pathfinder {
   ) {
     this.size = grid.size;
     this.cheapestMetre = trails.cheapestMetre;
+  }
+
+  /** A new step begins: there is time for searches again. */
+  beginStep(): void {
+    this.exploredThisStep = 0;
+  }
+
+  /** Whether this step has done all the searching it has time for. Ask again at the next one. */
+  get isBusy(): boolean {
+    return this.exploredThisStep >= this.settings.searchedCellsPerStep;
   }
 
   /**
@@ -82,6 +94,8 @@ export class Pathfinder {
     const start = cellAt(grid, fromX, fromY);
     const goal = cellAt(grid, toX, toY);
     if (grid.walkBlocked[goal]) return null;
+    // Across the water: known without searching.
+    if (grid.landmass[start] !== grid.landmass[goal]) return null;
     if (start === goal) return [toX, toY];
 
     this.beginSearch();
@@ -101,6 +115,7 @@ export class Pathfinder {
       if (settledIn[cell] === search) continue;
       settledIn[cell] = search;
       if (cell === goal) return this.trace(goal, toX, toY);
+      this.exploredThisStep += 1;
       if (++explored > maxCells) return null;
 
       const cx = cell % size;

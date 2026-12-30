@@ -1,13 +1,19 @@
+import { Build } from './build';
 import { foundCamp } from './camp';
 import { createClock } from './clock';
+import { Construction } from './construction';
 import { createGrid } from './grid';
+import { Haul } from './haul';
+import { Homes } from './homes';
 import type { Intervention } from './interventions';
 import { generateMap } from './mapgen';
+import { Eat, Rest } from './needs';
 import { Pathfinder } from './pathfinding';
 import { createRandom } from './random';
 import { resolveSettings } from './settings';
 import type { DeepPartial, Settings } from './settings';
 import type { Building, WorldState } from './state';
+import { SiteChooser } from './siteChoice';
 import { TrailField } from './trails';
 import { Villagers } from './villagers';
 import { createZoneField, NO_ZONE, stampZone, zoneCodes } from './zones';
@@ -58,11 +64,40 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
     trails,
     random,
     resolved.needs,
-    clock.state,
   );
+  /** Lets the People start new Buildings. Without a Camp there is no People. */
+  let decideWhatToBuild = (): void => {};
   if (camp) {
     buildings.push(camp);
-    villagers.settle(camp, resolved.camp.clearingRadius);
+    const siteChooser = new SiteChooser(
+      resolved.construction,
+      resolved.trails,
+      grid,
+      zones,
+      camp,
+      buildings,
+      [map.trees, map.berryBushes],
+      random,
+    );
+    const construction = new Construction(
+      resolved.buildings,
+      grid,
+      siteChooser,
+      buildings,
+      (building) => {
+        if (building.type === 'home') homes.open(building);
+      },
+      (footprint) => villagers.makeWay(footprint),
+    );
+    const stepsBetweenStarts = Math.round(resolved.construction.secondsBetweenStarts / resolved.stepSeconds);
+    const homes = new Homes(villagers.list, construction, clock.state, stepsBetweenStarts);
+    villagers.settle(camp, resolved.camp.clearingRadius, [
+      new Eat(resolved.needs, camp, villagers),
+      new Rest(resolved.needs, camp, villagers, clock.state, homes),
+      new Build(resolved.construction, resolved.needs, resolved.stepSeconds, construction, villagers),
+      new Haul(resolved.construction, construction, camp, villagers),
+    ]);
+    decideWhatToBuild = () => homes.advance();
   }
 
   const state: Mutable<WorldState> = {
@@ -84,6 +119,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
     advance() {
       state.step += 1;
       clock.setStep(state.step);
+      decideWhatToBuild();
       villagers.advance();
       trails.advance();
     },
