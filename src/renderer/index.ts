@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { WorldState } from '../simulation';
 import { createBuildingsLayer } from './buildings';
+import { createLighting } from './lighting';
 import { createPlantsLayer } from './plants';
 import { buildTerrainMesh, buildWaterMesh } from './terrainMesh';
 import type { CameraView } from './view';
@@ -32,15 +33,12 @@ export function createRenderer(canvas: HTMLCanvasElement, state: WorldState): Re
   webgl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY);
+  // The lighting colours the sky and the fog to suit the time of day.
   scene.fog = new THREE.Fog(SKY, 600, 2600);
 
   const camera = new THREE.PerspectiveCamera(50, 1, 1, 5000);
 
-  scene.add(new THREE.HemisphereLight(0xdfeeff, 0x57503f, 1.1));
-  const sun = new THREE.DirectionalLight(0xfff2d9, 2.2);
-  sun.position.set(-0.6, 1, -0.4);
-  scene.add(sun);
+  const lighting = createLighting(scene);
 
   // The shape of the land does not change in this milestone, so it is built once.
   scene.add(buildTerrainMesh(state.terrain));
@@ -65,6 +63,7 @@ export function createRenderer(canvas: HTMLCanvasElement, state: WorldState): Re
 
   return {
     draw(current, view, stepProgress = 0) {
+      lighting.sync(current.clock);
       plants.sync(current);
       buildings.sync(current);
       villagers.sync(current, stepProgress);

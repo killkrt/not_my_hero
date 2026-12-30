@@ -20,6 +20,7 @@ export type { World } from './world';
 export { defaultSettings } from './settings';
 export type {
   CampSettings,
+  ClockSettings,
   DeepPartial,
   MapSettings,
   MovementSettings,
@@ -31,6 +32,7 @@ export type {
   BerryBush,
   Building,
   BuildingType,
+  Clock,
   Resource,
   ResourceCounts,
   Terrain,

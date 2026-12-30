@@ -1,4 +1,5 @@
 import { foundCamp } from './camp';
+import { createClock } from './clock';
 import { createGrid } from './grid';
 import { generateMap } from './mapgen';
 import { Pathfinder } from './pathfinding';
@@ -33,6 +34,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
   const resolved = resolveSettings(settings);
   const random = createRandom(seed);
   const map = generateMap(resolved.map, random);
+  const clock = createClock(resolved.clock, resolved.stepSeconds);
   const grid = createGrid(resolved.map, map.heights);
 
   const buildings: Building[] = [];
@@ -46,6 +48,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
 
   const state: Mutable<WorldState> = {
     step: 0,
+    clock: clock.state,
     terrain: { size: resolved.map.size, heights: map.heights, waterLevel: resolved.map.waterLevel },
     trees: map.trees,
     berryBushes: map.berryBushes,
@@ -59,6 +62,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
     state,
     advance() {
       state.step += 1;
+      clock.setStep(state.step);
       villagers.advance();
     },
   };

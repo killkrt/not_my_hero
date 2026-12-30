@@ -9,9 +9,17 @@ export interface Settings {
   /** Game time covered by one fixed step, in seconds. */
   readonly stepSeconds: number;
   readonly map: MapSettings;
+  readonly clock: ClockSettings;
   readonly camp: CampSettings;
   readonly villagers: VillagerSettings;
   readonly movement: MovementSettings;
+}
+
+export interface ClockSettings {
+  /** Length of a Day, night included, in seconds of game time. */
+  readonly dayLengthSeconds: number;
+  /** Length of the night that ends each Day, in seconds of game time. */
+  readonly nightLengthSeconds: number;
 }
 
 export interface MapSettings {
@@ -115,6 +123,10 @@ export const defaultSettings: Settings = {
     woodSizeSpread: 0.4,
     woodStretch: 0.8,
     berryBushesPerSquareKm: 400,
+  },
+  clock: {
+    dayLengthSeconds: 240,
+    nightLengthSeconds: 80,
   },
   camp: {
     startingWood: 40,

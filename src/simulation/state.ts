@@ -9,6 +9,7 @@
 export interface WorldState {
   /** How many fixed steps the world has advanced since it was created. */
   readonly step: number;
+  readonly clock: Clock;
   readonly terrain: Terrain;
   readonly trees: readonly Tree[];
   readonly berryBushes: readonly BerryBush[];
@@ -22,6 +23,20 @@ export interface WorldState {
   /** Every Building in the world. The Camp is one of them. */
   readonly buildings: readonly Building[];
   readonly villagers: readonly Villager[];
+}
+
+/**
+ * The clock of the world. A Day starts at dawn and ends with the night.
+ */
+export interface Clock {
+  /** The number of the current Day. The world starts on day 1. */
+  readonly day: number;
+  /** How far the current Day has gone, from 0 (dawn) up to, but never reaching, 1 (the next dawn). */
+  readonly timeOfDay: number;
+  /** Whether it is night now. */
+  readonly isNight: boolean;
+  /** The time of day at which the night begins. The night lasts from then to the end of the Day. */
+  readonly nightStart: number;
 }
 
 export interface Terrain {
