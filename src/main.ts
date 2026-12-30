@@ -22,7 +22,9 @@ const seed = chooseSeed();
 const world = createWorld(seed, defaultSettings);
 
 const renderer = createRenderer(canvas, world.state);
-const camera = createCameraControls(canvas, world.state.terrain);
+// The camera starts on the Camp, close enough to tell the Villagers apart.
+const camp = world.state.buildings.find((building) => building.type === 'camp');
+const camera = createCameraControls(canvas, world.state.terrain, camp && { x: camp.x, y: camp.y, distance: 90 });
 createHud(hudRoot, seed);
 const brush = createBrushControls({
   surface: canvas,
@@ -39,10 +41,10 @@ const loop = createGameLoop({
   stepSeconds: defaultSettings.stepSeconds,
   advance: () => world.advance(),
   // Runs every frame, also while paused, so the camera, the brush and the HUD keep working.
-  onFrame: ({ realSeconds }) => {
+  onFrame: ({ realSeconds, stepProgress }) => {
     status.update(world.state);
     brush.update();
-    renderer.draw(world.state, camera.update(realSeconds));
+    renderer.draw(world.state, camera.update(realSeconds), stepProgress);
   },
 });
 createTimeControls(timePanel, loop);

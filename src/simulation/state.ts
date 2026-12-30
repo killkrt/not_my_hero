@@ -15,7 +15,17 @@ export interface WorldState {
   readonly terrain: Terrain;
   readonly trees: readonly Tree[];
   readonly berryBushes: readonly BerryBush[];
-  /** Which Zone Type, if any, each cell of the hidden grid has. */
+  /**
+   * Hidden-grid field, one number per cell as in `terrain.heights`: 1 where no
+   * Villager can walk (water and Building footprints), 0 elsewhere.
+   */
+  readonly walkBlocked: ArrayLike<number>;
+  /** Hidden-grid field: 1 where no Building can stand (water and Building footprints), 0 elsewhere. */
+  readonly buildBlocked: ArrayLike<number>;
+  /** Every Building in the world. The Camp is one of them. */
+  readonly buildings: readonly Building[];
+  readonly villagers: readonly Villager[];
+  /** Hidden-grid field: which Zone Type, if any, each cell has. */
   readonly zones: ZoneField;
 }
 
@@ -52,4 +62,44 @@ export interface BerryBush {
   readonly id: number;
   readonly x: number;
   readonly y: number;
+}
+
+/** What a Building is. More types come with later work. */
+export type BuildingType = 'camp';
+
+export interface Building {
+  readonly id: number;
+  readonly type: BuildingType;
+  /** Centre of the Building's footprint. */
+  readonly x: number;
+  readonly y: number;
+  /**
+   * The footprint is a rectangle of `width` by `depth` metres around the
+   * centre, turned by `rotation` radians: at 0 the width runs east (+x), at a
+   * quarter turn it runs south (+y).
+   */
+  readonly rotation: number;
+  readonly width: number;
+  readonly depth: number;
+  /** Units of each Resource the Building holds. */
+  readonly resources: ResourceCounts;
+}
+
+/** A kind of Resource. More kinds come with later work. */
+export type Resource = 'wood' | 'berries';
+
+export type ResourceCounts = { readonly [R in Resource]: number };
+
+/**
+ * What a Villager is doing. An idle Villager has nothing to do and strolls
+ * around the Camp. More activities come with later work.
+ */
+export type VillagerActivity = 'idle';
+
+/** A member of the People. There are no children yet, so every Villager is an adult. */
+export interface Villager {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly activity: VillagerActivity;
 }

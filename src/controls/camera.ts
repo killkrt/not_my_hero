@@ -32,17 +32,24 @@ const WHEEL_ZOOM_RATE = 0.0012;
 /** Lowest the camera may be above the ground or the water, in metres. */
 const CLEARANCE = 2;
 
-export function createCameraControls(element: HTMLElement, terrain: Terrain): CameraControls {
+/** Where the camera starts: the point on the ground it looks at, and how far from it the camera stands. */
+export interface CameraStart {
+  readonly x: number;
+  readonly y: number;
+  readonly distance?: number;
+}
+
+export function createCameraControls(element: HTMLElement, terrain: Terrain, start?: CameraStart): CameraControls {
   const { size } = terrain;
 
   // The point on the ground the camera looks at, and where the camera stands around it.
-  let targetX = size / 2;
-  let targetY = size / 2;
+  let targetX = clamp(start?.x ?? size / 2, 0, size);
+  let targetY = clamp(start?.y ?? size / 2, 0, size);
   /** Direction from the target to the camera, as an angle on the ground. */
   let turn = 0.6;
   /** Angle of the camera above the horizon. */
   let tilt = 0.8;
-  let distance = 260;
+  let distance = clamp(start?.distance ?? 260, MIN_DISTANCE, MAX_DISTANCE);
 
   const keysDown = new Set<string>();
   let drag: 'rotate' | 'pan' | null = null;

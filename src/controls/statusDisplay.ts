@@ -3,7 +3,8 @@ import { translate } from './i18n';
 
 /**
  * The status display: a few facts of the world, read from the Simulation
- * state and shown as text. For now the day number and the time of day.
+ * state and shown as text. For now the day number, the time of day and the
+ * number of Villagers.
  */
 export interface StatusDisplay {
   /** Show the state as it is now. Call it every frame. */
@@ -21,16 +22,18 @@ export function createStatusDisplay(parent: HTMLElement): StatusDisplay {
   const day = addPart(root, 'status-day');
   const time = addPart(root, 'status-time');
   const light = addPart(root, 'status-light');
+  const villagers = addPart(root, 'status-villagers');
   parent.append(root);
 
   return {
-    update({ clock }) {
+    update({ clock, villagers: people }) {
       // Translated on every update, so the text follows the language switch.
       setText(day, `${translate('day')} ${clock.day}`);
       setText(time, clockTime(clock.timeOfDay));
       setText(light, clock.isNight ? '☾' : '☀');
       const lightName = translate(clock.isNight ? 'night' : 'daylight');
       if (light.title !== lightName) light.title = lightName;
+      setText(villagers, `${translate('villagers')}: ${people.length}`);
     },
   };
 }

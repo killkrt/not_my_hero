@@ -1,3 +1,4 @@
+import type { Grid } from './grid';
 import type { Terrain } from './state';
 
 /** What a Zone may be used for. Milestone 1 has two of the seven Zone Types. */
@@ -36,8 +37,9 @@ export interface WritableZoneField {
   revision: number;
 }
 
-export function createZoneField(size: number): WritableZoneField {
-  return { cells: new Uint8Array(size * size), revision: 0 };
+/** The Zone field of a grid. Its cells are the grid's own `zones`, not a copy. */
+export function createZoneField(grid: Grid): WritableZoneField {
+  return { cells: grid.zones, revision: 0 };
 }
 
 /** The Zone Type at a ground position, or `null` where there is no Zone (or no map). */

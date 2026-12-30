@@ -1,10 +1,14 @@
+import { foundCamp } from './camp';
 import { createClock } from './clock';
+import { createGrid } from './grid';
 import type { Intervention } from './interventions';
 import { generateMap } from './mapgen';
+import { Pathfinder } from './pathfinding';
 import { createRandom } from './random';
 import { resolveSettings } from './settings';
 import type { DeepPartial, Settings } from './settings';
-import type { WorldState } from './state';
+import type { Building, WorldState } from './state';
+import { Villagers } from './villagers';
 import { createZoneField, NO_ZONE, stampZone, zoneCodes } from './zones';
 
 /**
@@ -38,8 +42,17 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
   const random = createRandom(seed);
   const map = generateMap(resolved.map, random);
   const clock = createClock(resolved.clock, resolved.stepSeconds);
+  const grid = createGrid(resolved.map, map.heights);
+  const zones = createZoneField(grid);
 
-  const zones = createZoneField(resolved.map.size);
+  const buildings: Building[] = [];
+  const camp = foundCamp(buildings.length, resolved.camp, resolved.map, grid, map.trees, map.berryBushes, random);
+  const pathfinder = new Pathfinder(grid, resolved.movement);
+  const villagers = new Villagers(resolved.villagers, resolved.stepSeconds, grid, pathfinder, random);
+  if (camp) {
+    buildings.push(camp);
+    villagers.settle(camp, resolved.camp.clearingRadius);
+  }
 
   const state: Mutable<WorldState> = {
     step: 0,
@@ -47,7 +60,11 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
     terrain: { size: resolved.map.size, heights: map.heights, waterLevel: resolved.map.waterLevel },
     trees: map.trees,
     berryBushes: map.berryBushes,
+    walkBlocked: grid.walkBlocked,
+    buildBlocked: grid.buildBlocked,
     zones,
+    buildings,
+    villagers: villagers.list,
   };
 
   return {
@@ -55,6 +72,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
     advance() {
       state.step += 1;
       clock.setStep(state.step);
+      villagers.advance();
     },
     submit(intervention) {
       const { x, y, radius } = intervention;

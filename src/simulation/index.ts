@@ -18,9 +18,29 @@
 export { createWorld } from './world';
 export type { World } from './world';
 export { defaultSettings } from './settings';
-export type { ClockSettings, DeepPartial, MapSettings, Settings } from './settings';
+export type {
+  CampSettings,
+  ClockSettings,
+  DeepPartial,
+  MapSettings,
+  MovementSettings,
+  Settings,
+  VillagerSettings,
+} from './settings';
 export { terrainHeightAt } from './terrain';
-export type { BerryBush, Clock, Terrain, Tree, WorldState } from './state';
+export type {
+  BerryBush,
+  Building,
+  BuildingType,
+  Clock,
+  Resource,
+  ResourceCounts,
+  Terrain,
+  Tree,
+  Villager,
+  VillagerActivity,
+  WorldState,
+} from './state';
 export { NO_ZONE, zoneCodes, zoneTypeAt } from './zones';
 export type { ZoneField, ZoneType } from './zones';
 export type { EraseZone, Intervention, PaintZone } from './interventions';

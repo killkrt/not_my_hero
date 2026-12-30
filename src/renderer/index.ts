@@ -10,11 +10,13 @@ import { createBrushCursorLayer } from './brushCursor';
 import type { BrushCursor } from './brushCursor';
 import { pickGround } from './groundPick';
 import type { GroundPoint } from './groundPick';
+import { createBuildingsLayer } from './buildings';
 import { createLighting } from './lighting';
 import { createPlantsLayer } from './plants';
 import { buildTerrainMesh, buildWaterMesh } from './terrainMesh';
 import type { CameraView } from './view';
 import { createZonesLayer } from './zonesLayer';
+import { createVillagersLayer } from './villagers';
 
 export type { BrushCursor } from './brushCursor';
 export type { GroundPoint } from './groundPick';
@@ -22,8 +24,12 @@ export type { CameraView, WorldPoint } from './view';
 export { zoneColors } from './zonesLayer';
 
 export interface Renderer {
-  /** Draw one frame of the state, seen from the given view. */
-  draw(state: WorldState, view: CameraView): void;
+  /**
+   * Draw one frame of the state, seen from the given view. `stepProgress` is
+   * how far the world is into its next step, from 0 to 1: with it, what moves
+   * is drawn smoothly between steps.
+   */
+  draw(state: WorldState, view: CameraView, stepProgress?: number): void;
   /** Fit the picture to the canvas after its size on screen changed. */
   resize(): void;
   /**
@@ -63,6 +69,10 @@ export function createRenderer(canvas: HTMLCanvasElement, state: WorldState): Re
 
   const plants = createPlantsLayer();
   scene.add(plants.object);
+  const buildings = createBuildingsLayer();
+  scene.add(buildings.object);
+  const villagers = createVillagersLayer();
+  scene.add(villagers.object);
 
   function resize(): void {
     const width = canvas.clientWidth;
@@ -75,11 +85,13 @@ export function createRenderer(canvas: HTMLCanvasElement, state: WorldState): Re
   resize();
 
   return {
-    draw(current, view) {
+    draw(current, view, stepProgress = 0) {
       lighting.sync(current.clock);
       plants.sync(current);
       zones.sync(current);
       brushCursor.update(current.terrain, view.eye);
+      buildings.sync(current);
+      villagers.sync(current, stepProgress);
       camera.position.set(view.eye.x, view.eye.height, view.eye.y);
       camera.lookAt(view.target.x, view.target.height, view.target.y);
       webgl.render(scene, camera);

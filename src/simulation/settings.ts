@@ -10,6 +10,9 @@ export interface Settings {
   readonly stepSeconds: number;
   readonly map: MapSettings;
   readonly clock: ClockSettings;
+  readonly camp: CampSettings;
+  readonly villagers: VillagerSettings;
+  readonly movement: MovementSettings;
 }
 
 export interface ClockSettings {
@@ -48,6 +51,62 @@ export interface MapSettings {
   readonly berryBushesPerSquareKm: number;
 }
 
+export interface CampSettings {
+  /** Wood the Camp holds when the world is created. */
+  readonly startingWood: number;
+  /** Berries the Camp holds when the world is created. */
+  readonly startingBerries: number;
+  /** Size of the Camp's footprint along its own axis, in metres. */
+  readonly width: number;
+  /** Size of the Camp's footprint across its own axis, in metres. */
+  readonly depth: number;
+  /**
+   * The Camp stands in the middle of a clearing wider than itself: within this many metres of its centre the
+   * land is dry, nearly level and free of trees and berry bushes.
+   */
+  readonly clearingRadius: number;
+  /** Largest difference in height across the clearing, in metres. */
+  readonly maxHeightDifference: number;
+  /** How far from the Camp Villagers are expected to walk for Wood and Berries, in metres. */
+  readonly reach: number;
+  /** Trees the Camp wants within reach. A spot with fewer is a worse spot for the Camp. */
+  readonly treesWanted: number;
+  /** Berry bushes the Camp wants within reach. A spot with fewer is a worse spot for the Camp. */
+  readonly berryBushesWanted: number;
+  /**
+   * How strongly the Camp prefers the middle of the map. A spot at the edge
+   * loses this much, where having every tree or every bush wanted is worth 1.
+   */
+  readonly middlePull: number;
+  /** How many spots are tried when looking for the best place for the Camp. */
+  readonly sitesTried: number;
+}
+
+export interface VillagerSettings {
+  /** Adult Villagers a People starts with, beside its Camp. */
+  readonly startingCount: number;
+  /** How fast a Villager walks, in metres per second. */
+  readonly walkSpeed: number;
+  /** A Villager with nothing to do strolls to spots at most this far from the Camp's centre, in metres. */
+  readonly strollRadius: number;
+  /** Shortest time a strolling Villager stands still at a spot before walking on, in seconds. */
+  readonly strollMinPauseSeconds: number;
+  /** Longest time a strolling Villager stands still at a spot before walking on, in seconds. */
+  readonly strollMaxPauseSeconds: number;
+}
+
+/** How Villagers find their way on the hidden grid. */
+export interface MovementSettings {
+  /**
+   * How much a slope raises the cost of walking over it. A step costs its
+   * length times (1 + slopeCost x slope squared), where the slope is the
+   * climb or drop per metre: at 25, a slope of 20% doubles the cost.
+   */
+  readonly slopeCost: number;
+  /** A search for a route gives up after exploring this many cells. */
+  readonly maxSearchedCells: number;
+}
+
 export const defaultSettings: Settings = {
   stepSeconds: 0.1,
   map: {
@@ -68,6 +127,30 @@ export const defaultSettings: Settings = {
   clock: {
     dayLengthSeconds: 240,
     nightLengthSeconds: 80,
+  },
+  camp: {
+    startingWood: 40,
+    startingBerries: 40,
+    width: 8,
+    depth: 6,
+    clearingRadius: 12,
+    maxHeightDifference: 2,
+    reach: 120,
+    treesWanted: 60,
+    berryBushesWanted: 8,
+    middlePull: 0.5,
+    sitesTried: 400,
+  },
+  villagers: {
+    startingCount: 10,
+    walkSpeed: 1.4,
+    strollRadius: 20,
+    strollMinPauseSeconds: 2,
+    strollMaxPauseSeconds: 8,
+  },
+  movement: {
+    slopeCost: 25,
+    maxSearchedCells: 200_000,
   },
 };
 
