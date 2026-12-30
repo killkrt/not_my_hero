@@ -55,7 +55,8 @@ describe('Villagers with nothing to do', () => {
   });
 
   it('walk at the speed in the settings, and never jump', () => {
-    const world = createWorld(1, { stepSeconds: 0.1, villagers: { walkSpeed: 2 } });
+    // On a Trail they would walk faster: see trails.test.ts.
+    const world = createWorld(1, { stepSeconds: 0.1, villagers: { walkSpeed: 2 }, trails: { speedFactor: 1 } });
     const { villagers } = world.state;
     let longestStep = 0;
 

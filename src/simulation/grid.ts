@@ -4,7 +4,7 @@ import type { MapSettings } from './settings';
  * The hidden grid (ADR 0001): the per-cell fields under the free-form world.
  * Cell (cx, cy) is at index `cy * size + cx` in every field.
  *
- * Fields added by later work (Zone Type, Trail wear) belong here too, side by
+ * Fields added by later work (Zone Type) belong here too, side by
  * side with the ones below.
  */
 export interface Grid {
@@ -16,6 +16,8 @@ export interface Grid {
   readonly walkBlocked: Uint8Array;
   /** 1 where no Building can stand: water and Building footprints. */
   readonly buildBlocked: Uint8Array;
+  /** How worn each cell is by walking, 0 where it is untouched: see `trails.ts`. */
+  readonly trailWear: Float32Array;
 }
 
 /** The grid of a new map: water blocks walking and building, the rest is free. */
@@ -29,7 +31,8 @@ export function createGrid(settings: MapSettings, heights: Float32Array): Grid {
       buildBlocked[cell] = 1;
     }
   }
-  return { size, heights, walkBlocked, buildBlocked };
+  const trailWear = new Float32Array(size * size);
+  return { size, heights, walkBlocked, buildBlocked, trailWear };
 }
 
 /** Whether a free position is inside the map. */
@@ -100,10 +103,11 @@ export function forEachFootprintCell(grid: Grid, footprint: Footprint, visit: (c
   }
 }
 
-/** Stamp a Building's footprint onto the grid: its cells now block walking and building. */
+/** Stamp a Building's footprint onto the grid: its cells now block walking and building, and lose any Trail. */
 export function stampFootprint(grid: Grid, footprint: Footprint): void {
   forEachFootprintCell(grid, footprint, (cell) => {
     grid.walkBlocked[cell] = 1;
     grid.buildBlocked[cell] = 1;
+    grid.trailWear[cell] = 0;
   });
 }

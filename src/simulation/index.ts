@@ -25,6 +25,7 @@ export type {
   MapSettings,
   MovementSettings,
   Settings,
+  TrailSettings,
   VillagerSettings,
 } from './settings';
 export { terrainHeightAt } from './terrain';
@@ -36,6 +37,7 @@ export type {
   Resource,
   ResourceCounts,
   Terrain,
+  Trails,
   Tree,
   Villager,
   VillagerActivity,

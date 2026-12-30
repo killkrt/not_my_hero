@@ -4,6 +4,7 @@ import type { Path, Pathfinder } from './pathfinding';
 import type { Random } from './random';
 import type { VillagerSettings } from './settings';
 import type { Building, Villager } from './state';
+import type { TrailField } from './trails';
 
 /** A Villager as the Simulation itself sees it: the same facts, but writable. */
 type MutableVillager = { -readonly [K in keyof Villager]: Villager[K] };
@@ -41,6 +42,7 @@ export class Villagers {
     private readonly stepSeconds: number,
     private readonly grid: Grid,
     private readonly pathfinder: Pathfinder,
+    private readonly trails: TrailField,
     private readonly random: Random,
   ) {}
 
@@ -99,7 +101,7 @@ export class Villagers {
   private walk(villager: MutableVillager, errand: Errand): boolean {
     const path = errand.path;
     if (!path) return true;
-    let metres = this.walkSpeed() * this.stepSeconds;
+    let metres = this.walkSpeed(villager) * this.stepSeconds;
     while (errand.nextWaypoint < path.length) {
       const dx = path[errand.nextWaypoint] - villager.x;
       const dy = path[errand.nextWaypoint + 1] - villager.y;
@@ -107,10 +109,12 @@ export class Villagers {
       if (distance > metres) {
         villager.x += (dx / distance) * metres;
         villager.y += (dy / distance) * metres;
+        this.trails.wearDown(villager.x, villager.y, metres);
         return false;
       }
       villager.x = path[errand.nextWaypoint];
       villager.y = path[errand.nextWaypoint + 1];
+      this.trails.wearDown(villager.x, villager.y, distance);
       metres -= distance;
       errand.nextWaypoint += 2;
     }
@@ -119,8 +123,8 @@ export class Villagers {
   }
 
   /** How fast a Villager walks now, in metres per second. */
-  private walkSpeed(): number {
-    return this.settings.walkSpeed;
+  private walkSpeed(villager: Villager): number {
+    return this.settings.walkSpeed * this.trails.speedFactorAt(villager.x, villager.y);
   }
 
   /** How long a Villager stands still before it strolls on, in steps. */

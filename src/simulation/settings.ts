@@ -13,6 +13,7 @@ export interface Settings {
   readonly camp: CampSettings;
   readonly villagers: VillagerSettings;
   readonly movement: MovementSettings;
+  readonly trails: TrailSettings;
 }
 
 export interface ClockSettings {
@@ -107,6 +108,20 @@ export interface MovementSettings {
   readonly maxSearchedCells: number;
 }
 
+/** How the ground wears where Villagers walk, and what a Trail does for them. */
+export interface TrailSettings {
+  /** Wear a cell gets from one metre walked on it: about what one Villager leaves by crossing it once. */
+  readonly wearPerMetre: number;
+  /** Wear every cell loses in one second of game time, until none is left. */
+  readonly wearLostPerSecond: number;
+  /** A cell with at least this much wear is a Trail. */
+  readonly threshold: number;
+  /** A cell never gets more worn than this, so even the busiest Trail fades in a known time. */
+  readonly maxWear: number;
+  /** How many times as fast as on other ground a Villager walks on a Trail. */
+  readonly speedFactor: number;
+}
+
 export const defaultSettings: Settings = {
   stepSeconds: 0.1,
   map: {
@@ -151,6 +166,16 @@ export const defaultSettings: Settings = {
   movement: {
     slopeCost: 25,
     maxSearchedCells: 200_000,
+  },
+  // With a Day of 240 s, a cell loses 3 wear a Day: one crossed more than 3
+  // times a Day ends up a Trail. A Trail worn to the full and then left alone
+  // stops being one after 2 Days, and is gone after 4.
+  trails: {
+    wearPerMetre: 1,
+    wearLostPerSecond: 0.0125,
+    threshold: 6,
+    maxWear: 12,
+    speedFactor: 1.4,
   },
 };
 

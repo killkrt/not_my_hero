@@ -7,6 +7,7 @@ import { createRandom } from './random';
 import { resolveSettings } from './settings';
 import type { DeepPartial, Settings } from './settings';
 import type { Building, WorldState } from './state';
+import { TrailField } from './trails';
 import { Villagers } from './villagers';
 
 /**
@@ -39,8 +40,9 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
 
   const buildings: Building[] = [];
   const camp = foundCamp(buildings.length, resolved.camp, resolved.map, grid, map.trees, map.berryBushes, random);
-  const pathfinder = new Pathfinder(grid, resolved.movement);
-  const villagers = new Villagers(resolved.villagers, resolved.stepSeconds, grid, pathfinder, random);
+  const trails = new TrailField(resolved.trails, resolved.stepSeconds, grid);
+  const pathfinder = new Pathfinder(grid, resolved.movement, trails);
+  const villagers = new Villagers(resolved.villagers, resolved.stepSeconds, grid, pathfinder, trails, random);
   if (camp) {
     buildings.push(camp);
     villagers.settle(camp, resolved.camp.clearingRadius);
@@ -56,6 +58,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
     buildBlocked: grid.buildBlocked,
     buildings,
     villagers: villagers.list,
+    trails: trails.state,
   };
 
   return {
@@ -64,6 +67,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
       state.step += 1;
       clock.setStep(state.step);
       villagers.advance();
+      trails.advance();
     },
   };
 }

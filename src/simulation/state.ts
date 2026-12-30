@@ -23,6 +23,22 @@ export interface WorldState {
   /** Every Building in the world. The Camp is one of them. */
   readonly buildings: readonly Building[];
   readonly villagers: readonly Villager[];
+  readonly trails: Trails;
+}
+
+/**
+ * Where Villagers have walked, as a hidden-grid field. A Trail has no identity
+ * of its own: it is simply the cells worn enough to count as one.
+ */
+export interface Trails {
+  /**
+   * How worn each cell is, one number per cell as in `terrain.heights`: 0
+   * where nobody walked lately, `maxWear` at most.
+   */
+  readonly wear: ArrayLike<number>;
+  /** A cell with at least this much wear is a Trail. */
+  readonly threshold: number;
+  readonly maxWear: number;
 }
 
 /**

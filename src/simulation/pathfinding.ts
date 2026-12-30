@@ -1,6 +1,7 @@
 import { cellAt, isInsideMap } from './grid';
 import type { Grid } from './grid';
 import type { MovementSettings } from './settings';
+import type { TrailField } from './trails';
 
 /**
  * A route over the ground as a flat list of waypoints: x0, y0, x1, y1, ...
@@ -20,12 +21,13 @@ const NEIGHBOUR_Y = [0, 0, 1, -1, 1, -1, 1, -1];
  * - A route never enters a cell blocked for walking (`grid.walkBlocked`: water
  *   and Building footprints), never leaves the map, and never cuts the corner
  *   of a blocked cell.
- * - A step costs its length, raised by the slope (`stepCost`). The cheapest
- *   route wins, so walkers go around steep ground when the detour is worth it.
+ * - A step costs its length, lowered by Trail wear and raised by the slope
+ *   (`stepCost`). The cheapest route wins, so walkers go around steep ground,
+ *   or out of their way to a Trail, when the detour is worth it.
  *
  * The blocked field is read at every search, so a footprint stamped later is
  * avoided from the next search on. To make some ground cheaper or dearer to
- * walk on (Trail wear, for one), change `stepCost` and keep `cheapestMetre`
+ * walk on, change `stepCost` and keep `cheapestMetre`
  * true: it must never be more than the cheapest possible cost of one metre.
  *
  * One search touches only the cells it explores. The working fields are as
@@ -35,7 +37,7 @@ const NEIGHBOUR_Y = [0, 0, 1, -1, 1, -1, 1, -1];
 export class Pathfinder {
   private readonly size: number;
   /** Cost of the cheapest metre a route can have. The search relies on it to stay exact. */
-  private readonly cheapestMetre = 1;
+  private readonly cheapestMetre: number;
 
   // Working fields, one entry per cell, made on the first search.
   private costSoFar!: Float32Array;
@@ -54,8 +56,10 @@ export class Pathfinder {
   constructor(
     private readonly grid: Grid,
     private readonly settings: MovementSettings,
+    private readonly trails: TrailField,
   ) {
     this.size = grid.size;
+    this.cheapestMetre = trails.cheapestMetre;
   }
 
   /**
@@ -124,12 +128,12 @@ export class Pathfinder {
 
   /**
    * What it costs to step from one cell to a neighbour `distance` metres away:
-   * the distance, raised by the square of the slope, so that gentle ground is
-   * nearly free and steep ground is dear.
+   * the distance, less on worn ground, raised by the square of the slope, so
+   * that gentle ground is nearly free and steep ground is dear.
    */
   private stepCost(from: number, to: number, distance: number): number {
     const climb = this.grid.heights[to] - this.grid.heights[from];
-    return distance + (this.settings.slopeCost * climb * climb) / distance;
+    return distance * this.trails.metreCost(to) + (this.settings.slopeCost * climb * climb) / distance;
   }
 
   /** The least a route from a cell to the goal can cost: the straight way, at the cheapest cost. */
