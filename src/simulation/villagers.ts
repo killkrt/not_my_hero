@@ -12,12 +12,18 @@ import type { TrailField } from './trails';
 /** A Villager as the Simulation itself sees it: the same facts, but writable. */
 export type MutableVillager = { -readonly [K in keyof Villager]: Villager[K] };
 
+/** Somewhere to go: a Building, or a plant. */
+interface Place {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** What the Simulation keeps about a Villager and the state does not show. */
 export interface Errand {
   /** What the Villager did at the step before. */
   activity: Activity | null;
-  /** The Building the route in `path` leads to, or null when it leads elsewhere. */
-  destination: Building | null;
+  /** The Building or the plant the route in `path` leads to, or null when it leads elsewhere. */
+  destination: Place | null;
   /** The route being walked, or null when the Villager stands still. */
   path: Path | null;
   /** Where in `path` the next waypoint is. */
@@ -34,6 +40,8 @@ export interface Walker {
    * it turns to that one at once.
    */
   goBeside(villager: MutableVillager, errand: Errand, building: Building): boolean;
+  /** The same for something without a footprint, such as a tree. */
+  goNear(villager: MutableVillager, errand: Errand, place: Place): boolean;
 }
 
 /** How many times a Villager looks for a free spot to stand on before giving up. */
@@ -91,6 +99,7 @@ export class Villagers implements Walker {
         starving: false,
         tiredness: this.random.next() * this.needs.startingLevelMax,
         home: null,
+        job: null,
         carrying: null,
       });
       // Each one waits a different time before its first stroll, so they do not all set off together.
@@ -158,20 +167,29 @@ export class Villagers implements Walker {
   }
 
   goBeside(villager: MutableVillager, errand: Errand, building: Building): boolean {
-    if (errand.path && errand.destination === building) {
+    // Beside means within a circle a little wider than the footprint is from corner to corner.
+    const { width, depth } = building;
+    return this.goWithin(villager, errand, building, Math.sqrt(width * width + depth * depth) / 2 + this.settings.besideDistance);
+  }
+
+  goNear(villager: MutableVillager, errand: Errand, place: Place): boolean {
+    return this.goWithin(villager, errand, place, this.settings.besideDistance);
+  }
+
+  /** Walk for one step towards a spot at most `radius` metres from a place. Returns true when the Villager is there. */
+  private goWithin(villager: MutableVillager, errand: Errand, place: Place, radius: number): boolean {
+    if (errand.path && errand.destination === place) {
       this.walk(villager, errand);
       return false;
     }
     errand.path = null;
-    // Beside means within a circle a little wider than the footprint is from corner to corner.
-    const { x, y, width, depth } = building;
-    const radius = Math.sqrt(width * width + depth * depth) / 2 + this.settings.besideDistance;
+    const { x, y } = place;
     const dx = villager.x - x;
     const dy = villager.y - y;
     if (dx * dx + dy * dy <= radius * radius) return true;
     if (this.pathfinder.isBusy) return false;
     const spot = this.pickFreeSpot(x, y, radius, villager);
-    if (spot && this.walkTo(villager, errand, spot.x, spot.y)) errand.destination = building;
+    if (spot && this.walkTo(villager, errand, spot.x, spot.y)) errand.destination = place;
     return false;
   }
 

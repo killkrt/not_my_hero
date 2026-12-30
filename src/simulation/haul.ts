@@ -1,25 +1,32 @@
 import type { Activity, Exertion } from './activities';
-import type { Construction } from './construction';
 import type { ConstructionSettings } from './settings';
+import type { Shortages } from './shortages';
 import type { Building, Resource } from './state';
 import { putResource, takeResource } from './stock';
 import type { Errand, MutableVillager, Walker } from './villagers';
+
+/** What huts gather. */
+const hutResources: readonly Resource[] = ['wood', 'berries'];
 
 /** One unit of a Resource to fetch from one Building and bring to another. */
 interface Trip {
   readonly resource: Resource;
   readonly from: Building;
-  readonly to: Building;
+  to: Building;
+  /** Whether the Villager has the unit in its hands already. */
+  isTaken: boolean;
 }
 
 /**
- * Carrying Resources by hand, one unit at a time: Wood from the Camp to the
- * Building Sites that still need some, the oldest site first.
+ * Laborers carry Resources by hand, one unit at a time: Wood from the Camp to the
+ * Building Sites that still need some, the most pressing site first, and what the huts
+ * have gathered to the Camp, from the hut where most is waiting first.
  *
  * A Villager claims its trip before it sets off, so that no two of them go for
  * the same unit of Wood or bring a site more than it needs. When something more
  * urgent comes up, a Villager with empty hands gives its trip up for others to
  * take; one that already carries something keeps it, and delivers it later.
+ * Which site a unit of Wood is for is settled only when it leaves the Camp.
  */
 export class Haul implements Activity {
   readonly name = 'haul';
@@ -32,22 +39,30 @@ export class Haul implements Activity {
 
   constructor(
     private readonly settings: ConstructionSettings,
-    private readonly construction: Construction,
+    private readonly shortages: Shortages,
     private readonly camp: Building,
+    /** The finished huts. */
+    private readonly huts: readonly Building[],
     private readonly walker: Walker,
   ) {}
 
   urgency(villager: MutableVillager): number {
-    if (villager.carrying) return this.settings.deliverUrge;
-    return this.trips.has(villager.id) || this.findTrip() ? this.settings.haulUrge : 0;
+    const trip = this.trips.get(villager.id);
+    // What is in hand gets delivered, even by a Laborer that has found a Job on the way.
+    if (trip?.isTaken) return this.settings.deliverUrge;
+    if (villager.job !== null) return 0;
+    return trip || this.findTrip() ? this.settings.haulUrge : 0;
   }
 
   act(villager: MutableVillager, errand: Errand): Exertion {
     const trip = this.trips.get(villager.id) ?? this.claim(villager);
     if (!trip) return 'awake';
-    if (!villager.carrying) {
-      if (this.walker.goBeside(villager, errand, trip.from) && takeResource(trip.from, trip.resource)) {
+    if (!trip.isTaken) {
+      if (!this.walker.goBeside(villager, errand, trip.from)) return 'working';
+      if (trip.from === this.camp) this.reconsider(trip);
+      if (takeResource(trip.from, trip.resource)) {
         villager.carrying = trip.resource;
+        trip.isTaken = true;
         add(this.toBeTaken, trip.from, -1);
       }
     } else if (this.walker.goBeside(villager, errand, trip.to)) {
@@ -56,12 +71,12 @@ export class Haul implements Activity {
       add(this.toBeBrought, trip.to, -1);
       this.trips.delete(villager.id);
     }
-    return 'awake';
+    return 'working';
   }
 
   interrupted(villager: MutableVillager): void {
     const trip = this.trips.get(villager.id);
-    if (!trip || villager.carrying) return;
+    if (!trip || trip.isTaken) return;
     add(this.toBeTaken, trip.from, -1);
     add(this.toBeBrought, trip.to, -1);
     this.trips.delete(villager.id);
@@ -76,16 +91,48 @@ export class Haul implements Activity {
     return trip;
   }
 
+  /** Another site may have come to need the Wood more since the trip was claimed. */
+  private reconsider(trip: Trip): void {
+    add(this.toBeBrought, trip.to, -1);
+    trip.to = this.findSite() ?? trip.to;
+    add(this.toBeBrought, trip.to, 1);
+  }
+
   /** The most useful trip nobody has claimed yet, or null when there is nothing to carry. */
   private findTrip(): Trip | null {
-    const { camp } = this;
-    if (camp.resources.wood - (this.toBeTaken.get(camp) ?? 0) < 1) return null;
-    for (const site of this.construction.sites) {
-      if (site.resources.wood + (this.toBeBrought.get(site) ?? 0) < site.woodCost) {
-        return { resource: 'wood', from: camp, to: site };
+    return this.findTripToSite() ?? this.findTripFromHut();
+  }
+
+  private findTripToSite(): Trip | null {
+    if (this.unclaimedAt(this.camp, 'wood') < 1) return null;
+    const site = this.findSite();
+    return site && { resource: 'wood', from: this.camp, to: site, isTaken: false };
+  }
+
+  /** The site that needs a unit of Wood most, those already on their way counted as there. */
+  private findSite(): Building | null {
+    return this.shortages.mostPressingSite(
+      (site) => site.resources.wood + (this.toBeBrought.get(site) ?? 0) < site.woodCost,
+    );
+  }
+
+  private findTripFromHut(): Trip | null {
+    let best: Trip | null = null;
+    let mostWaiting = 0;
+    for (const hut of this.huts) {
+      for (const resource of hutResources) {
+        const waiting = this.unclaimedAt(hut, resource);
+        if (waiting <= mostWaiting) continue;
+        mostWaiting = waiting;
+        best = { resource, from: hut, to: this.camp, isTaken: false };
       }
     }
-    return null;
+    return best;
+  }
+
+  /** Units in a Building that nobody is on the way to take. A Building only ever gives away one kind of Resource. */
+  private unclaimedAt(building: Building, resource: Resource): number {
+    return building.resources[resource] - (this.toBeTaken.get(building) ?? 0);
   }
 }
 

@@ -13,6 +13,10 @@ export interface WorldState {
   readonly step: number;
   readonly clock: Clock;
   readonly terrain: Terrain;
+  /**
+   * The trees standing now. Felling removes a tree, and it comes back when it has grown again. The list is never
+   * changed but replaced by another one, so a different list means that the trees have changed.
+   */
   readonly trees: readonly Tree[];
   readonly berryBushes: readonly BerryBush[];
   /**
@@ -81,7 +85,7 @@ export interface BerryBush {
 }
 
 /** What a Building is. More types come with later work. */
-export type BuildingType = 'camp' | 'home';
+export type BuildingType = 'camp' | 'home' | 'woodcuttersHut';
 
 /**
  * A Building, or a Building Site: a Building that is not finished yet
@@ -111,6 +115,8 @@ export interface Building {
   readonly progress: number;
   /** How many Villagers can live there. 0 for a Building that is not a Home. */
   readonly room: number;
+  /** How many Villagers can have their Job there. 0 for a Building that is not a hut. */
+  readonly jobPlaces: number;
 }
 
 /** A kind of Resource. More kinds come with later work. */
@@ -120,10 +126,10 @@ export type ResourceCounts = { readonly [R in Resource]: number };
 
 /**
  * What a Villager is doing, the walk there included. An idle Villager has
- * nothing to do and strolls around the Camp. More activities come with later
- * work.
+ * nothing to do and strolls around the Camp. `work` is doing its Job, with what
+ * it gathers carried to the hut. More activities come with later work.
  */
-export type VillagerActivity = 'idle' | 'eat' | 'rest' | 'haul' | 'build';
+export type VillagerActivity = 'idle' | 'eat' | 'rest' | 'work' | 'haul' | 'build';
 
 /** A member of the People. There are no children yet, so every Villager is an adult. */
 export interface Villager {
@@ -139,6 +145,11 @@ export interface Villager {
   readonly tiredness: number;
   /** The id of the Home the Villager lives in, or null when it has none. */
   readonly home: number | null;
+  /**
+   * The id of the hut the Villager has its Job in, or null when it has none: it is a Laborer then. The type of
+   * the hut says what the Job is.
+   */
+  readonly job: number | null;
   /** What the Villager has in its hands: one unit of a Resource, or null when they are empty. */
   readonly carrying: Resource | null;
 }

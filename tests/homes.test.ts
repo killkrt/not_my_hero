@@ -33,6 +33,12 @@ function paintHousing(world: World, radius: number, east = 0, south = 0): void {
   world.submit({ kind: 'paintZone', x: camp.x + east, y: camp.y + south, radius, zoneType: 'housing' });
 }
 
+/** Paint a Foraging Zone centred on the Camp. */
+function paintForaging(world: World, radius: number): void {
+  const camp = campOf(world.state);
+  world.submit({ kind: 'paintZone', x: camp.x, y: camp.y, radius, zoneType: 'foraging' });
+}
+
 /** Points of a Building's footprint, `spacing` metres apart at most, its edges and corners included. */
 function pointsOf(building: Building, spacing = 0.25): { x: number; y: number }[] {
   const { x, y, width, depth, rotation } = building;
@@ -261,13 +267,13 @@ describe('a Building Site', () => {
   });
 
   it('waits when the Camp runs out of Wood, and goes on when there is Wood again', () => {
-    const world = createWorld(1, {
+    const world = createWorld(5, {
       map: smallMap,
       clock: noNight,
       needs: noNeeds,
       camp: { startingWood: 4 },
       villagers: { startingCount: 4 },
-      buildings: { home: { woodCost: 6, workSeconds: 10 } },
+      buildings: { home: { woodCost: 6, workSeconds: 10 }, woodcuttersHut: { woodCost: 0, workSeconds: 5, workerShare: 0.5 } },
     });
     const { state } = world;
     const camp = campOf(state);
@@ -280,13 +286,19 @@ describe('a Building Site', () => {
     expect(site.progress).toBe(0);
     expect(state.villagers.every((villager) => villager.activity === 'idle' && !villager.carrying)).toBe(true);
 
-    // Nothing brings Wood to the Camp before there are woodcutters: put it there by hand.
-    (camp.resources as { wood: number }).wood += 3;
-    advance(world, 2000);
+    // Woodcutters bring new Wood once there is a Zone for them. Their Zone leaves the one of the Home alone.
+    paintForaging(world, 60);
+    paintHousing(world, 12, 25, 0);
+    let mostWood = 0;
+    for (let step = 0; step < 12_000 && site.progress < 1; step++) {
+      world.advance();
+      expect(site.resources.wood).toBeGreaterThanOrEqual(site.progress < 1 ? mostWood : 0);
+      mostWood = Math.max(mostWood, site.resources.wood);
+    }
 
+    expect(mostWood).toBe(6);
     expect(site.progress).toBe(1);
     expect(homesOf(state)).toEqual([site]);
-    expect(camp.resources.wood).toBe(1);
   });
 });
 

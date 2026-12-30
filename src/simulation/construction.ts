@@ -1,7 +1,8 @@
 import { rotationOf, stampFootprint } from './grid';
 import type { Footprint, Grid } from './grid';
 import type { BuildingsSettings } from './settings';
-import type { SiteChooser } from './siteChoice';
+import type { Harvest } from './harvest';
+import type { Gathering, SiteChooser } from './siteChoice';
 import type { Building, BuildingType, ResourceCounts } from './state';
 import type { ZoneType } from './zones';
 
@@ -11,8 +12,11 @@ export type MutableBuilding = { -readonly [K in keyof Building]: Building[K] };
 /** The Building types that Villagers build. The Camp is there from the start. */
 export type BuildableType = Exclude<BuildingType, 'camp'>;
 
+/** The Building types that offer Jobs, each of them the answer to one shortage. */
+export type HutType = Exclude<BuildableType, 'home'>;
+
 /** The Zone Type each Building type needs under it. */
-const zoneTypeFor: Readonly<Record<BuildableType, ZoneType>> = { home: 'housing' };
+const zoneTypeFor: Readonly<Record<BuildableType, ZoneType>> = { home: 'housing', woodcuttersHut: 'foraging' };
 
 /** Everything the People has started to build and not finished yet, and the rules to get there. */
 export class Construction {
@@ -23,6 +27,8 @@ export class Construction {
     private readonly types: BuildingsSettings,
     private readonly grid: Grid,
     private readonly siteChooser: SiteChooser,
+    /** What each hut type gathers. */
+    private readonly harvests: Readonly<Record<HutType, Harvest>>,
     /** Every Building of the world: a new Building Site joins them. */
     private readonly buildings: Building[],
     /** Called with each Building at the moment it is finished. */
@@ -34,7 +40,7 @@ export class Construction {
   /** Start a Building at the best spot of a matching Zone. Returns null when there is no spot for it. */
   start(type: BuildableType): Building | null {
     const settings = this.types[type];
-    const footprint = this.siteChooser.choose(settings, zoneTypeFor[type]);
+    const footprint = this.siteChooser.choose(settings, zoneTypeFor[type], this.gatheringOf(type));
     if (!footprint) return null;
     const site: MutableBuilding = {
       id: this.buildings.length,
@@ -44,12 +50,20 @@ export class Construction {
       woodCost: settings.woodCost,
       progress: 0,
       room: settings.room,
+      jobPlaces: settings.jobPlaces,
     };
     stampFootprint(this.grid, footprint);
     this.onGroundTaken(footprint);
     this.buildings.push(site);
     this.sites.push(site);
     return site;
+  }
+
+  /** What the workers of a Building will gather around it, or null when it has none. */
+  private gatheringOf(type: BuildableType): Gathering | null {
+    if (type === 'home') return null;
+    const { workRadius, plantsNeeded, plantsWanted } = this.types[type];
+    return { harvest: this.harvests[type], workRadius, plantsNeeded, plantsWanted };
   }
 
   /** Put some work into a Building Site that has all its Wood: what one Villager does in `seconds` at normal pace. */

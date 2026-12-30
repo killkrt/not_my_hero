@@ -1,6 +1,7 @@
 import { pickDirection, rotationOf, stampFootprint } from './grid';
 import type { Grid } from './grid';
 import type { Random } from './random';
+import { WalkingReach } from './reach';
 import type { CampSettings, MapSettings } from './settings';
 import type { Building } from './state';
 
@@ -42,6 +43,7 @@ export function foundCamp(
     woodCost: 0,
     progress: 1,
     room: 0,
+    jobPlaces: 0,
   };
 }
 
@@ -75,7 +77,7 @@ function chooseCampSite(
     const y = margin + random.next() * (size - 2 * margin);
     if (!isClearing(settings, map, grid, plants, x, y)) continue;
 
-    const found = reach.countPlants(plants, x, y);
+    const found = countPlants(reach, plants, x, y);
     const fromMiddle = Math.hypot(x - size / 2, y - size / 2) / (size / 2);
     const score =
       share(found.trees, settings.treesWanted) +
@@ -136,62 +138,13 @@ class PlantCells {
   }
 }
 
-/**
- * Finds what a Villager can walk to from a spot without going further than
- * `radius` from it: a wood across the water is not within reach.
- */
-class WalkingReach {
-  private readonly side: number;
-  private readonly seen: Uint8Array;
-  private readonly queue: Int32Array;
-
-  constructor(
-    private readonly grid: Grid,
-    private readonly radius: number,
-  ) {
-    this.side = 2 * Math.ceil(radius) + 1;
-    this.seen = new Uint8Array(this.side * this.side);
-    this.queue = new Int32Array(this.side * this.side);
-  }
-
-  countPlants(plants: PlantCells, x: number, y: number): { trees: number; berryBushes: number } {
-    const { grid, radius, side, seen, queue } = this;
-    const { size, walkBlocked } = grid;
-    const half = (side - 1) / 2;
-    const startX = Math.floor(x);
-    const startY = Math.floor(y);
-    let trees = 0;
-    let berryBushes = 0;
-
-    // Flood outwards from the start over cells that can be walked on. Cells are
-    // numbered inside a window of `side` x `side` cells centred on the start.
-    seen.fill(0);
-    let head = 0;
-    let tail = 0;
-    const visit = (wx: number, wy: number): void => {
-      const cx = startX + wx - half;
-      const cy = startY + wy - half;
-      if (cx < 0 || cy < 0 || cx >= size || cy >= size) return;
-      if (Math.hypot(wx - half, wy - half) > radius) return;
-      const window = wy * side + wx;
-      if (seen[window]) return;
-      seen[window] = 1;
-      const cell = cy * size + cx;
-      if (walkBlocked[cell]) return;
-      if (plants.kind[cell] === TREE) trees++;
-      else if (plants.kind[cell] === BERRY_BUSH) berryBushes++;
-      queue[tail++] = window;
-    };
-    visit(half, half);
-    while (head < tail) {
-      const window = queue[head++];
-      const wx = window % side;
-      const wy = (window - wx) / side;
-      visit(wx + 1, wy);
-      visit(wx - 1, wy);
-      visit(wx, wy + 1);
-      visit(wx, wy - 1);
-    }
-    return { trees, berryBushes };
-  }
+/** Count the trees and berry bushes within reach of a spot. */
+function countPlants(reach: WalkingReach, plants: PlantCells, x: number, y: number): { trees: number; berryBushes: number } {
+  let trees = 0;
+  let berryBushes = 0;
+  reach.forEachCell(x, y, (cell) => {
+    if (plants.kind[cell] === TREE) trees++;
+    else if (plants.kind[cell] === BERRY_BUSH) berryBushes++;
+  });
+  return { trees, berryBushes };
 }

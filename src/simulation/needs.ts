@@ -20,6 +20,8 @@ function tirednessPerSecond(exertion: Exertion, settings: NeedSettings): number 
   switch (exertion) {
     case 'awake':
       return settings.tirednessPerSecond;
+    case 'working':
+      return settings.tirednessPerSecond * settings.workingTirednessFactor;
     case 'restingAtCamp':
       return -settings.restAtCampPerSecond;
     case 'restingAtHome':

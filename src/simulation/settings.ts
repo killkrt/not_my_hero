@@ -17,6 +17,9 @@ export interface Settings {
   readonly trails: TrailSettings;
   readonly buildings: BuildingsSettings;
   readonly construction: ConstructionSettings;
+  readonly shortages: ShortageSettings;
+  readonly jobs: JobSettings;
+  readonly plants: PlantSettings;
 }
 
 export interface ClockSettings {
@@ -97,7 +100,7 @@ export interface VillagerSettings {
   readonly strollMinPauseSeconds: number;
   /** Longest time a strolling Villager stands still at a spot before walking on, in seconds. */
   readonly strollMaxPauseSeconds: number;
-  /** A Villager is beside a Building when it is at most this far outside the circle around its footprint, in metres. */
+  /** A Villager is beside a Building when it is at most this far outside the circle around its footprint, in metres, and beside a tree when it is at most this far from it. */
   readonly besideDistance: number;
 }
 
@@ -115,6 +118,8 @@ export interface NeedSettings {
   readonly starvingSpeedFactor: number;
   /** How fast tiredness rises while awake, per second. */
   readonly tirednessPerSecond: number;
+  /** How many times as fast it rises while working: doing a Job, carrying or building, the walk included. */
+  readonly workingTirednessFactor: number;
   /** A Villager goes to rest, also by day, when its tiredness is at least this. */
   readonly tiredAt: number;
   /** A Villager that went to rest by day gets up when its tiredness is down to this. */
@@ -166,6 +171,7 @@ export interface TrailSettings {
 /** What each Building type that Villagers build is like. */
 export interface BuildingsSettings {
   readonly home: BuildingSettings;
+  readonly woodcuttersHut: HutSettings;
 }
 
 export interface BuildingSettings {
@@ -179,8 +185,27 @@ export interface BuildingSettings {
   readonly workSeconds: number;
   /** How many Villagers can live there. 0 for a Building that is not a Home. */
   readonly room: number;
+  /** How many Villagers can have their Job there. 0 for a Building that is not a hut. */
+  readonly jobPlaces: number;
   /** How much this Building type cares about each quality of a spot. */
   readonly site: SitePreferences;
+}
+
+/** A hut: a Building where Villagers have a Job, gathering a Resource around it. */
+export interface HutSettings extends BuildingSettings {
+  /**
+   * At most this share of the Villagers, from 0 to 1, has its Job in huts of this type, however many places there are:
+   * the others stay free for other Jobs, and as Laborers. No hut is started when nobody is left to work there.
+   */
+  readonly workerShare: number;
+  /** Its workers gather at most this far from its centre, in metres. */
+  readonly workRadius: number;
+  /** No hut is started where its workers could walk to fewer plants than this within the work radius. */
+  readonly plantsNeeded: number;
+  /** With this many plants to gather from right beside it, a spot has all that the hut could want. */
+  readonly plantsWanted: number;
+  /** How long a worker takes to gather one unit once it is there, such as felling one tree, in seconds. */
+  readonly gatherSeconds: number;
 }
 
 /**
@@ -196,11 +221,34 @@ export interface SitePreferences {
   readonly nearTrails: number;
   /** Open ground between the Building and the others. */
   readonly apart: number;
+  /** Many plants to gather from within the work radius, and close by: trees for a woodcutter's hut. */
+  readonly nearHarvest: number;
+}
+
+/** How trees and berry bushes recover from what the Villagers take. */
+export interface PlantSettings {
+  /** How long after it was felled a tree is back, in seconds. */
+  readonly treeRegrowSeconds: number;
+}
+
+/** How Villagers do their Jobs. */
+export interface JobSettings {
+  /** How urgent it is for a Villager to do its Job. Below the levels at which it is hungry or tired. */
+  readonly workUrge: number;
+}
+
+/** When the People is short of something. A shortage makes the Villagers start a hut that answers it. */
+export interface ShortageSettings {
+  /** The People is short of Wood when the Camp holds less than this, not counting what the Building Sites still need. */
+  readonly woodWanted: number;
 }
 
 /** How Villagers choose spots for Buildings, whatever the Building type. */
 export interface ConstructionSettings {
-  /** Shortest time between one start of a Building and the next, also when no spot was found, in seconds. */
+  /**
+   * Shortest time between one start of a Home and the next, also when no spot was found, in seconds. The same holds
+   * between one start of a hut and the next, on its own count.
+   */
   readonly secondsBetweenStarts: number;
   /** How many spots of a Zone are tried when looking for the best one. */
   readonly spotsTried: number;
@@ -219,8 +267,8 @@ export interface ConstructionSettings {
   /** A Trail further away than this, in metres, does not count as near. */
   readonly trailReach: number;
   /**
-   * How urgent it is to fetch Wood for a Building Site, and to deliver it once
-   * it is in hand. Like all work these are below the levels at which a Villager
+   * How urgent it is to fetch something that has to be carried, from the Camp or
+   * from a hut, and to deliver it once it is in hand. Like all work these are below the levels at which a Villager
    * is hungry or tired, so that it eats and rests first.
    */
   readonly haulUrge: number;
@@ -280,6 +328,7 @@ export const defaultSettings: Settings = {
     hungerPerBerry: 0.5,
     starvingSpeedFactor: 0.5,
     tirednessPerSecond: 1 / 400,
+    workingTirednessFactor: 1.5,
     tiredAt: 0.7,
     restedAt: 0.1,
     restAtCampPerSecond: 1 / 120,
@@ -308,7 +357,22 @@ export const defaultSettings: Settings = {
       woodCost: 10,
       workSeconds: 90,
       room: 4,
-      site: { level: 1, nearCamp: 1, nearTrails: 0.4, apart: 0.6 },
+      jobPlaces: 0,
+      site: { level: 1, nearCamp: 1, nearTrails: 0.4, apart: 0.6, nearHarvest: 0 },
+    },
+    woodcuttersHut: {
+      width: 5,
+      depth: 4,
+      woodCost: 8,
+      workSeconds: 60,
+      room: 0,
+      jobPlaces: 2,
+      workerShare: 0.2,
+      workRadius: 30,
+      gatherSeconds: 12,
+      plantsNeeded: 12,
+      plantsWanted: 15,
+      site: { level: 0.5, nearCamp: 1, nearTrails: 0.4, apart: 0.4, nearHarvest: 2 },
     },
   },
   construction: {
@@ -323,6 +387,16 @@ export const defaultSettings: Settings = {
     deliverUrge: 0.4,
     buildUrge: 0.35,
     buildersPerSite: 3,
+  },
+  shortages: {
+    woodWanted: 20,
+  },
+  jobs: {
+    workUrge: 0.3,
+  },
+  // Four Days.
+  plants: {
+    treeRegrowSeconds: 960,
   },
 };
 

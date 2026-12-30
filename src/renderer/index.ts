@@ -90,7 +90,7 @@ export function createRenderer(canvas: HTMLCanvasElement, state: WorldState): Re
   return {
     draw(current, view, stepProgress = 0) {
       lighting.sync(current.clock);
-      plants.sync(current);
+      plants.sync(current, stepProgress);
       zones.sync(current);
       trails.sync(current);
       brushCursor.update(current.terrain, view.eye);

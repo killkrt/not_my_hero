@@ -5,7 +5,9 @@ import { Construction } from './construction';
 import { createGrid } from './grid';
 import { Haul } from './haul';
 import { Homes } from './homes';
+import { Huts } from './huts';
 import type { Intervention } from './interventions';
+import { Jobs } from './jobs';
 import { generateMap } from './mapgen';
 import { Eat, Rest } from './needs';
 import { Pathfinder } from './pathfinding';
@@ -13,9 +15,12 @@ import { createRandom } from './random';
 import { resolveSettings } from './settings';
 import type { DeepPartial, Settings } from './settings';
 import type { Building, WorldState } from './state';
+import { Shortages } from './shortages';
 import { SiteChooser } from './siteChoice';
 import { TrailField } from './trails';
 import { Villagers } from './villagers';
+import { Work } from './work';
+import { Woods } from './woods';
 import { createZoneField, NO_ZONE, stampZone, zoneCodes } from './zones';
 
 /**
@@ -50,6 +55,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
   const map = generateMap(resolved.map, random);
   const clock = createClock(resolved.clock, resolved.stepSeconds);
   const grid = createGrid(resolved.map, map.heights);
+  const woods = new Woods(map.trees, grid, resolved.plants, resolved.stepSeconds);
   const zones = createZoneField(grid);
 
   const buildings: Building[] = [];
@@ -76,35 +82,56 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
       zones,
       camp,
       buildings,
-      [map.trees, map.berryBushes],
+      () => [woods.standing, map.berryBushes],
       random,
     );
+    /** What the workers of each hut type gather. */
+    const harvests = { woodcuttersHut: woods };
     const construction = new Construction(
       resolved.buildings,
       grid,
       siteChooser,
+      harvests,
       buildings,
       (building) => {
         if (building.type === 'home') homes.open(building);
+        else jobs.open(building);
       },
       (footprint) => villagers.makeWay(footprint),
     );
     const stepsBetweenStarts = Math.round(resolved.construction.secondsBetweenStarts / resolved.stepSeconds);
     const homes = new Homes(villagers.list, construction, clock.state, stepsBetweenStarts);
+    const shortages = new Shortages(resolved.shortages, camp, construction, villagers.list);
+    const jobs = new Jobs(resolved.buildings, villagers.list);
+    const huts = new Huts(shortages, construction, jobs, clock.state, stepsBetweenStarts);
     villagers.settle(camp, resolved.camp.clearingRadius, [
       new Eat(resolved.needs, camp, villagers),
       new Rest(resolved.needs, camp, villagers, clock.state, homes),
-      new Build(resolved.construction, resolved.needs, resolved.stepSeconds, construction, villagers),
-      new Haul(resolved.construction, construction, camp, villagers),
+      new Work(
+        resolved.jobs,
+        resolved.needs,
+        resolved.buildings,
+        resolved.stepSeconds,
+        jobs,
+        harvests,
+        grid,
+        villagers,
+      ),
+      new Build(resolved.construction, resolved.needs, resolved.stepSeconds, construction, shortages, villagers),
+      new Haul(resolved.construction, shortages, camp, jobs.huts, villagers),
     ]);
-    decideWhatToBuild = () => homes.advance();
+    decideWhatToBuild = () => {
+      shortages.advance();
+      huts.advance();
+      homes.advance();
+    };
   }
 
   const state: Mutable<WorldState> = {
     step: 0,
     clock: clock.state,
     terrain: { size: resolved.map.size, heights: map.heights, waterLevel: resolved.map.waterLevel },
-    trees: map.trees,
+    trees: woods.standing,
     berryBushes: map.berryBushes,
     walkBlocked: grid.walkBlocked,
     buildBlocked: grid.buildBlocked,
@@ -119,9 +146,11 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
     advance() {
       state.step += 1;
       clock.setStep(state.step);
+      woods.advance();
       decideWhatToBuild();
       villagers.advance();
       trails.advance();
+      state.trees = woods.standing;
     },
     submit(intervention) {
       const { x, y, radius } = intervention;

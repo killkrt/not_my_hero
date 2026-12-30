@@ -2,11 +2,12 @@ import type { Activity, Exertion } from './activities';
 import type { Construction, MutableBuilding } from './construction';
 import { paceOf } from './needs';
 import type { ConstructionSettings, NeedSettings } from './settings';
+import type { Shortages } from './shortages';
 import type { Errand, MutableVillager, Walker } from './villagers';
 
 /**
- * Building: Villagers work side by side at a Building Site that has all its
- * Wood, the oldest site first, until it is finished.
+ * Building: Laborers work side by side at a Building Site that has all its
+ * Wood until it is finished, the most pressing site first.
  */
 export class Build implements Activity {
   readonly name = 'build';
@@ -18,10 +19,12 @@ export class Build implements Activity {
     private readonly needs: NeedSettings,
     private readonly stepSeconds: number,
     private readonly construction: Construction,
+    private readonly shortages: Shortages,
     private readonly walker: Walker,
   ) {}
 
   urgency(villager: MutableVillager): number {
+    if (villager.job !== null) return 0;
     return this.workplaceOf(villager) || this.findWorkplace() ? this.settings.buildUrge : 0;
   }
 
@@ -32,7 +35,7 @@ export class Build implements Activity {
     if (this.walker.goBeside(villager, errand, site)) {
       this.construction.work(site, paceOf(villager, this.needs) * this.stepSeconds);
     }
-    return 'awake';
+    return 'working';
   }
 
   interrupted(villager: MutableVillager): void {
@@ -46,10 +49,9 @@ export class Build implements Activity {
   }
 
   private findWorkplace(): MutableBuilding | null {
-    for (const site of this.construction.sites) {
-      if (site.resources.wood >= site.woodCost && this.buildersAt(site) < this.settings.buildersPerSite) return site;
-    }
-    return null;
+    return this.shortages.mostPressingSite(
+      (site) => site.resources.wood >= site.woodCost && this.buildersAt(site) < this.settings.buildersPerSite,
+    );
   }
 
   private buildersAt(site: MutableBuilding): number {

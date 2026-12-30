@@ -1,5 +1,7 @@
 import { cellAt, forEachFootprintCell, isInsideMap, pickDirection } from './grid';
 import type { Footprint, Grid } from './grid';
+import { plantsInReach } from './harvest';
+import type { Harvest, Plant } from './harvest';
 import type { Random } from './random';
 import type { BuildingSettings, ConstructionSettings, SitePreferences, TrailSettings } from './settings';
 import type { Building } from './state';
@@ -13,6 +15,16 @@ interface Spot {
   readonly heightDifference: number;
 }
 
+/** What the workers of a hut will gather around it. */
+export interface Gathering {
+  readonly harvest: Harvest;
+  /** How far from the hut they go, in metres. */
+  readonly workRadius: number;
+  /** See `HutSettings`. */
+  readonly plantsNeeded: number;
+  readonly plantsWanted: number;
+}
+
 /** Below about this slope the ground hardly matters for which way a Building is turned. */
 const LEVEL_SLOPE = 0.05;
 
@@ -23,12 +35,14 @@ const LEVEL_SLOPE = 0.05;
  *
  * The score of a spot is the sum of `terms`, each from 0 to 1, times the
  * weights that the Building type has for them in the settings (`site`). To add
- * a preference, such as closeness to trees, add its weight to `SitePreferences`
- * and its term here.
+ * a preference, add its weight to `SitePreferences` and its term here.
  */
 export class SiteChooser {
   /** The cells of each Zone Type where the People can go, and the revision of the Zone field they were read at. */
   private readonly zoneCells = new Map<ZoneType, { revision: number; cells: number[] }>();
+
+  /** What the hut that a spot is being chosen for gathers, and the plants that have something to give now. */
+  private gathering: (Gathering & { readonly ready: readonly Plant[] }) | null = null;
 
   private readonly terms: Record<keyof SitePreferences, (spot: Spot) => number> = {
     level: ({ heightDifference }) => 1 - heightDifference / this.settings.maxHeightDifference,
@@ -38,6 +52,7 @@ export class SiteChooser {
     },
     nearTrails: ({ footprint }) => this.closenessToTrails(footprint),
     apart: ({ footprint }) => Math.min(this.gapToNearestBuilding(footprint) / this.settings.roomyGap, 1),
+    nearHarvest: ({ footprint }) => this.closenessToHarvest(footprint),
   };
 
   constructor(
@@ -47,18 +62,29 @@ export class SiteChooser {
     private readonly zones: WritableZoneField,
     private readonly camp: Building,
     private readonly buildings: readonly Building[],
-    /** Trees and berry bushes: nothing is built on top of them. Read anew at every choice. */
-    private readonly plants: readonly (readonly { readonly x: number; readonly y: number }[])[],
+    /** The trees and berry bushes there are now: nothing is built on top of them. */
+    private readonly plants: () => readonly (readonly { readonly x: number; readonly y: number }[])[],
     private readonly random: Random,
   ) {}
 
-  /** The best spot found for a Building in a Zone of the given type, or null when there is none. */
-  choose(building: BuildingSettings, zoneType: ZoneType): Footprint | null {
+  /**
+   * The best spot found for a Building in a Zone of the given type, or null when there is none. For a hut, tell what
+   * it gathers: a spot from where its workers would find too little is no spot for it.
+   */
+  choose(building: BuildingSettings, zoneType: ZoneType, gathering: Gathering | null = null): Footprint | null {
     const cells = this.cellsOf(zoneType);
     if (cells.length === 0) return null;
 
+    this.gathering = null;
+    if (gathering) {
+      const { harvest } = gathering;
+      const ready = harvest.plants.filter((plant) => harvest.isReady(plant));
+      if (ready.length < gathering.plantsNeeded) return null;
+      this.gathering = { ...gathering, ready };
+    }
+
     const plantCells = new Set<number>();
-    for (const list of this.plants) for (const plant of list) plantCells.add(cellAt(this.grid, plant.x, plant.y));
+    for (const list of this.plants()) for (const plant of list) plantCells.add(cellAt(this.grid, plant.x, plant.y));
 
     let best: Footprint | null = null;
     let bestScore = -Infinity;
@@ -67,12 +93,19 @@ export class SiteChooser {
       const spot = this.surveySpot(building, zoneCodes[zoneType], cell, plantCells);
       if (!spot) continue;
       const score = this.score(spot, building.site);
-      if (score > bestScore) {
+      // Last, because it takes longest: only a spot that would win is looked at that closely.
+      if (score > bestScore && this.hasHarvest(spot.footprint)) {
         bestScore = score;
         best = spot.footprint;
       }
     }
     return best;
+  }
+
+  /** Whether the workers of a hut on this spot could walk to enough plants. For any other Building, always. */
+  private hasHarvest(footprint: Footprint): boolean {
+    const { gathering, grid } = this;
+    return !gathering || plantsInReach(grid, footprint, gathering.workRadius, gathering.ready).length >= gathering.plantsNeeded;
   }
 
   private score(spot: Spot, preferences: SitePreferences): number {
@@ -174,6 +207,20 @@ export class SiteChooser {
       }
     }
     return 1 - nearest / settings.trailReach;
+  }
+
+  /** From 0 to 1: each plant within the work radius counts, fully beside the hut and down to nothing at the edge. */
+  private closenessToHarvest({ x, y }: Footprint): number {
+    if (!this.gathering) return 0;
+    const { ready, workRadius, plantsWanted } = this.gathering;
+    let found = 0;
+    for (const plant of ready) {
+      const dx = plant.x - x;
+      const dy = plant.y - y;
+      const squared = dx * dx + dy * dy;
+      if (squared < workRadius * workRadius) found += 1 - Math.sqrt(squared) / workRadius;
+    }
+    return Math.min(found / Math.max(plantsWanted, 1), 1);
   }
 
   /** About how many metres of open ground there are to the nearest Building, measured from corner to corner. */

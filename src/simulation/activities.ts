@@ -2,7 +2,7 @@ import type { Errand, MutableVillager } from './villagers';
 import type { VillagerActivity } from './state';
 
 /** What a step did to a Villager's body. `passNeeds` turns it into a change of tiredness. */
-export type Exertion = 'awake' | 'restingAtCamp' | 'restingAtHome';
+export type Exertion = 'awake' | 'working' | 'restingAtCamp' | 'restingAtHome';
 
 /**
  * Something a Villager can choose to do (ADR 0003). At every step each
