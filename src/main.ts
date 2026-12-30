@@ -2,6 +2,7 @@
  * Wires the four modules together: Simulation, Renderer, Controls and HUD,
  * Game loop. Nothing else lives here.
  */
+import { createBrushControls } from './controls/brush';
 import { createCameraControls } from './controls/camera';
 import { createHud } from './controls/hud';
 import { createLanguageSwitch } from './controls/languageSwitch';
@@ -25,6 +26,13 @@ const renderer = createRenderer(canvas, world.state);
 const camp = world.state.buildings.find((building) => building.type === 'camp');
 const camera = createCameraControls(canvas, world.state.terrain, camp && { x: camp.x, y: camp.y, distance: 90 });
 createHud(hudRoot, seed);
+const brush = createBrushControls({
+  surface: canvas,
+  barParent: document.body,
+  submit: (intervention) => world.submit(intervention),
+  groundPointAt: (clientX, clientY) => renderer.groundPointAt(clientX, clientY),
+  showCursor: (cursor) => renderer.showBrushCursor(cursor),
+});
 window.addEventListener('resize', () => renderer.resize());
 
 const status = createStatusDisplay(timePanel);
@@ -32,9 +40,10 @@ const status = createStatusDisplay(timePanel);
 const loop = createGameLoop({
   stepSeconds: defaultSettings.stepSeconds,
   advance: () => world.advance(),
-  // Runs every frame, also while paused, so the camera and the HUD keep working.
+  // Runs every frame, also while paused, so the camera, the brush and the HUD keep working.
   onFrame: ({ realSeconds, stepProgress }) => {
     status.update(world.state);
+    brush.update();
     renderer.draw(world.state, camera.update(realSeconds), stepProgress);
   },
 });

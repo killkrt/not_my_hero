@@ -105,3 +105,89 @@ body {
   background: rgba(242, 242, 238, 0.35);
   color: inherit;
 }
+
+/* The brush bar: Zone Type picker, eraser and brush size. */
+
+.brush-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(20, 24, 28, 0.72);
+  color: #f2f2ee;
+  font-size: 14px;
+  user-select: none;
+}
+
+.brush-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brush-tool {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.brush-tool:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.brush-tool[aria-pressed='true'] {
+  border-color: #f2f2ee;
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.brush-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.brush-size {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.brush-size input {
+  width: 130px;
+  cursor: pointer;
+}
+
+.brush-size-value {
+  min-width: 3.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.brush-bar kbd {
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.brush-help {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.8;
+}

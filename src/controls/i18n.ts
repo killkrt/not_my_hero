@@ -20,6 +20,11 @@ const texts = {
     spaceKey: 'Space',
     language: 'Language',
     villagers: 'Villagers',
+    zoneHousing: 'Housing',
+    zoneForaging: 'Foraging',
+    brushEraser: 'Eraser',
+    brushSize: 'Brush size',
+    brushHelp: 'Paint Zones: pick one, then left-drag on the land · Put the brush away: Esc',
   },
   it: {
     seed: 'Seme',
@@ -34,6 +39,11 @@ const texts = {
     spaceKey: 'Spazio',
     language: 'Lingua',
     villagers: 'Abitanti',
+    zoneHousing: 'Abitazioni',
+    zoneForaging: 'Raccolta',
+    brushEraser: 'Gomma',
+    brushSize: 'Pennello',
+    brushHelp: 'Dipingi le Zone: scegline una, poi trascina col tasto sinistro sul terreno · Riponi il pennello: Esc',
   },
 } as const;
 
