@@ -89,6 +89,7 @@ const shapes: Record<BuildingType, (building: Building) => DrawnBuilding> = {
   camp: (camp) => ({ object: buildCampShape(camp) }),
   home: (home) => ({ object: buildHomeShape(home) }),
   woodcuttersHut: buildWoodcuttersHutShape,
+  gatherersHut: buildGatherersHutShape,
 };
 
 const CAMP_WALL_HEIGHT = 1.6;
@@ -180,6 +181,51 @@ function buildWoodcuttersHutShape({ width, depth }: Building): DrawnBuilding {
   pile.object.position.z = depth * 0.15;
   object.add(pile.object);
   return { object, update: (hut) => pile.show(hut.resources.wood, 0.15) };
+}
+
+const ROUND_WALL_HEIGHT = 1.9;
+const ROUND_ROOF_HEIGHT = 2.3;
+/** The table in front of a hut shows at most this many units of Berries. */
+const MOST_BERRIES_AT_HUT = 24;
+const BERRIES_PER_ROW = 8;
+
+/**
+ * A gatherer's hut: a round hut of pale wattle under a pointed red roof, at the
+ * back of its ground. The Berries waiting there lie on a table in front.
+ */
+function buildGatherersHutShape({ width, depth }: Building): DrawnBuilding {
+  const object = new THREE.Group();
+  object.add(block(width, FOUNDATION + 0.15, depth, 0x7d6247, (0.15 - FOUNDATION) / 2));
+
+  const radius = Math.min(width, depth) * 0.36;
+  const middle = radius - depth / 2 + 0.15;
+  const walls = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, ROUND_WALL_HEIGHT, 10), material(0xe3d3a8));
+  walls.position.set(0, ROUND_WALL_HEIGHT / 2, middle);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(radius + 0.5, ROUND_ROOF_HEIGHT, 10), material(0xa8475f));
+  roof.position.set(0, ROUND_WALL_HEIGHT + ROUND_ROOF_HEIGHT / 2 - 0.05, middle);
+  const door = block(0.9, 1.5, 0.2, 0x5a3b22, 0.75);
+  door.position.z = middle + radius - 0.05;
+  object.add(walls, roof, door);
+
+  const tableZ = depth / 2 - 0.55;
+  const table = block(width * 0.7, 0.6, 0.8, HUT_TIMBER, 0.45);
+  table.position.z = tableZ;
+  object.add(table);
+  const spacing = (width * 0.6) / (BERRIES_PER_ROW - 1);
+  const berries = Array.from({ length: MOST_BERRIES_AT_HUT }, (_, index) => {
+    const berry = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), material(0xd01f5a));
+    berry.position.set(
+      ((index % BERRIES_PER_ROW) - (BERRIES_PER_ROW - 1) / 2) * spacing,
+      0.88,
+      tableZ + (Math.floor(index / BERRIES_PER_ROW) - 1) * 0.25,
+    );
+    object.add(berry);
+    return berry;
+  });
+  return {
+    object,
+    update: (hut) => berries.forEach((berry, index) => (berry.visible = index < hut.resources.berries)),
+  };
 }
 
 const LOG_RADIUS = 0.16;

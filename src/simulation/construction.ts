@@ -16,7 +16,11 @@ export type BuildableType = Exclude<BuildingType, 'camp'>;
 export type HutType = Exclude<BuildableType, 'home'>;
 
 /** The Zone Type each Building type needs under it. */
-const zoneTypeFor: Readonly<Record<BuildableType, ZoneType>> = { home: 'housing', woodcuttersHut: 'foraging' };
+const zoneTypeFor: Readonly<Record<BuildableType, ZoneType>> = {
+  home: 'housing',
+  woodcuttersHut: 'foraging',
+  gatherersHut: 'foraging',
+};
 
 /** Everything the People has started to build and not finished yet, and the rules to get there. */
 export class Construction {
@@ -57,6 +61,17 @@ export class Construction {
     this.buildings.push(site);
     this.sites.push(site);
     return site;
+  }
+
+  /** Whether a finished Building of this type stands. */
+  hasFinished(type: BuildableType): boolean {
+    return this.buildings.some((building) => building.type === type && building.progress === 1);
+  }
+
+  /** The Wood that a Building of this type still needs: what its Building Site waits for, or all it costs when there is none. */
+  woodNeededFor(type: BuildableType): number {
+    const site = this.sites.find((other) => other.type === type);
+    return site ? Math.max(site.woodCost - site.resources.wood, 0) : this.types[type].woodCost;
   }
 
   /** What the workers of a Building will gather around it, or null when it has none. */

@@ -166,7 +166,7 @@ describe('the Jobs of a hut', () => {
       map: smallMap,
       clock: noNight,
       camp: { startingWood: 100 },
-      shortages: { woodWanted: 10_000 },
+      shortages: { woodWanted: 10_000, berriesWantedPerVillager: 0 },
       buildings: { woodcuttersHut: { woodCost: 1, workSeconds: 5, jobPlaces: 2, workerShare: 0.6 } },
     });
     const { state } = world;
@@ -324,7 +324,8 @@ describe('the Wood in a hut', () => {
 
 describe('a People short of Wood', () => {
   it.each([1, 3, 4])("builds a hut in its Foraging Zone, works there, and has more Wood Day after Day (seed %i)", (seed) => {
-    const world = createWorld(seed, { camp: { startingWood: 10 } });
+    // Food enough, so that no gatherer's hut takes some of the Wood.
+    const world = createWorld(seed, { camp: { startingWood: 10, startingBerries: 400 } });
     const { state } = world;
     const camp = campOf(state);
     paint(world, 'foraging', 60);

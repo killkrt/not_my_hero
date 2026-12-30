@@ -1,4 +1,5 @@
 import type { Activity, Exertion } from './activities';
+import type { HutType } from './construction';
 import type { ConstructionSettings } from './settings';
 import type { Shortages } from './shortages';
 import type { Building, Resource } from './state';
@@ -20,7 +21,7 @@ interface Trip {
 /**
  * Laborers carry Resources by hand, one unit at a time: Wood from the Camp to the
  * Building Sites that still need some, the most pressing site first, and what the huts
- * have gathered to the Camp, from the hut where most is waiting first.
+ * have gathered to the Camp, what the People is shortest of first.
  *
  * A Villager claims its trip before it sets off, so that no two of them go for
  * the same unit of Wood or bring a site more than it needs. When something more
@@ -116,13 +117,17 @@ export class Haul implements Activity {
     );
   }
 
+  /** From the hut whose Resource the People is shortest of, and from the one where most is waiting among equals. */
   private findTripFromHut(): Trip | null {
     let best: Trip | null = null;
+    let highestUrgency = 0;
     let mostWaiting = 0;
     for (const hut of this.huts) {
+      const urgency = this.shortages.urgencyOf(hut.type as HutType);
       for (const resource of hutResources) {
         const waiting = this.unclaimedAt(hut, resource);
-        if (waiting <= mostWaiting) continue;
+        if (waiting < 1 || urgency < highestUrgency || (urgency === highestUrgency && waiting <= mostWaiting)) continue;
+        highestUrgency = urgency;
         mostWaiting = waiting;
         best = { resource, from: hut, to: this.camp, isTaken: false };
       }

@@ -12,7 +12,7 @@ import type { Errand, MutableVillager, Walker } from './villagers';
 
 /** Where a Villager is in its work. It is kept when the Villager eats or rests, and goes on afterwards. */
 interface Progress {
-  /** The plant the Villager works at or is on its way to. Nobody else goes for it. */
+  /** The plant the Villager works at or is on its way to. One unit on it is kept for this Villager. */
   plant: Plant | null;
   /** How long gathering from that plant still takes at normal pace, in seconds. */
   secondsLeft: number;
@@ -22,15 +22,15 @@ interface Progress {
 
 /**
  * Doing one's Job in a hut: go to the nearest plant within the hut's work
- * radius, gather one unit of its Resource (for a tree: fell it), carry it to
- * the hut, and start again.
+ * radius that has something to give, gather one unit of its Resource (fell a
+ * tree, or pick Berries from a bush), carry it to the hut, and start again.
  */
 export class Work implements Activity {
   readonly name = 'work';
   /** By Villager id. */
   private readonly progress = new Map<number, Progress>();
-  /** The plants that somebody works at or is on the way to. */
-  private readonly claimed = new Set<Plant>();
+  /** How many Villagers work at a plant or are on the way to it. A tree has work for one, a berry bush for several. */
+  private readonly claims = new Map<Plant, number>();
   /** The plants within the work radius of each hut, the nearest first. */
   private readonly plantsOfHut = new Map<Building, readonly Plant[]>();
 
@@ -77,7 +77,7 @@ export class Work implements Activity {
         villager.carrying = harvest.resource;
         progress.isLoaded = true;
         progress.plant = null;
-        this.claimed.delete(plant);
+        this.claims.set(plant, this.claimsOn(plant) - 1);
       }
     }
     return 'working';
@@ -95,12 +95,12 @@ export class Work implements Activity {
   private claimPlant(hut: Building, progress: Progress): Plant | null {
     const plant = this.findPlant(hut);
     if (!plant) return null;
-    this.claimed.add(plant);
+    this.claims.set(plant, this.claimsOn(plant) + 1);
     progress.secondsLeft = this.buildings[hut.type as HutType].gatherSeconds;
     return plant;
   }
 
-  /** The nearest plant of a hut that has something to give and that nobody has claimed. */
+  /** The nearest plant of a hut that has something to give that nobody has claimed. */
   private findPlant(hut: Building): Plant | null {
     const type = hut.type as HutType;
     let plants = this.plantsOfHut.get(hut);
@@ -108,7 +108,11 @@ export class Work implements Activity {
       plants = plantsInReach(this.grid, hut, this.buildings[type].workRadius, this.harvests[type].plants);
       this.plantsOfHut.set(hut, plants);
     }
-    for (const plant of plants) if (this.harvests[type].isReady(plant) && !this.claimed.has(plant)) return plant;
+    for (const plant of plants) if (this.harvests[type].unitsOn(plant) > this.claimsOn(plant)) return plant;
     return null;
+  }
+
+  private claimsOn(plant: Plant): number {
+    return this.claims.get(plant) ?? 0;
   }
 }

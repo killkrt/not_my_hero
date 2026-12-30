@@ -1,12 +1,14 @@
+import type { Plant } from './harvest';
 import { layeredNoise } from './noise';
 import type { Random } from './random';
 import type { MapSettings } from './settings';
-import type { BerryBush, Tree } from './state';
+import type { Tree } from './state';
 
 export interface GeneratedMap {
   readonly heights: Float32Array;
   readonly trees: Tree[];
-  readonly berryBushes: BerryBush[];
+  /** Where the berry bushes stand. */
+  readonly berryBushes: Plant[];
 }
 
 /** How many times a tree or a berry bush looks for a free spot before giving up. */
@@ -106,10 +108,10 @@ function growWoods(settings: MapSettings, plants: PlantPlacer, random: Random): 
   return trees;
 }
 
-function scatterBerryBushes(settings: MapSettings, plants: PlantPlacer, random: Random): BerryBush[] {
+function scatterBerryBushes(settings: MapSettings, plants: PlantPlacer, random: Random): Plant[] {
   const { size, berryBushesPerSquareKm } = settings;
   const count = Math.ceil((berryBushesPerSquareKm * size * size) / 1_000_000);
-  const berryBushes: BerryBush[] = [];
+  const berryBushes: Plant[] = [];
   for (let bush = 0; bush < count; bush++) {
     for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
       const x = random.next() * size;

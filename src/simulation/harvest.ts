@@ -15,9 +15,9 @@ export interface Harvest {
   readonly resource: Resource;
   /** Every plant there is, also those with nothing to give now. Always the same objects. */
   readonly plants: readonly Plant[];
-  /** Whether a plant can give a unit of the Resource now. */
-  isReady(plant: Plant): boolean;
-  /** Take one unit of the Resource from a plant that is ready. */
+  /** How many units of the Resource a plant can give now. */
+  unitsOn(plant: Plant): number;
+  /** Take one unit of the Resource from a plant that has some. */
   take(plant: Plant): void;
 }
 

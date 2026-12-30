@@ -30,8 +30,8 @@ export class Woods implements Harvest {
     this.stepsToGrow = Math.max(1, Math.round(settings.treeRegrowSeconds / stepSeconds));
   }
 
-  isReady(tree: Plant): boolean {
-    return !this.felled.has(tree);
+  unitsOn(tree: Plant): number {
+    return this.felled.has(tree) ? 0 : 1;
   }
 
   take(tree: Tree): void {

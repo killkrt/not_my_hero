@@ -78,7 +78,7 @@ export class SiteChooser {
     this.gathering = null;
     if (gathering) {
       const { harvest } = gathering;
-      const ready = harvest.plants.filter((plant) => harvest.isReady(plant));
+      const ready = harvest.plants.filter((plant) => harvest.unitsOn(plant) > 0);
       if (ready.length < gathering.plantsNeeded) return null;
       this.gathering = { ...gathering, ready };
     }

@@ -8,7 +8,13 @@ import type { Building, Villager } from './state';
  * Each hut type answers one shortage. To add one, measure it in `advance`.
  */
 export class Shortages {
-  private readonly urgencies: Record<HutType, number> = { woodcuttersHut: 0 };
+  private readonly urgencies: Record<HutType, number> = { woodcuttersHut: 0, gatherersHut: 0 };
+  /**
+   * Whether the People is down to its last Wood: it is short of food, no woodcutter's hut stands, and the Camp has not
+   * Wood enough for a gatherer's hut as well. That Wood has to go into a woodcutter's hut, or no more would ever come
+   * and nothing could be built again. Food can wait: a starving Villager is slow, but does not die.
+   */
+  isOnLastWood = false;
 
   constructor(
     private readonly settings: ShortageSettings,
@@ -20,16 +26,25 @@ export class Shortages {
   /** Measure the shortages again. */
   advance(): void {
     this.urgencies.woodcuttersHut = shareMissing(this.woodToSpare(), this.settings.woodWanted);
+    const berriesWanted = this.settings.berriesWantedPerVillager * this.villagers.length;
+    this.urgencies.gatherersHut = shareMissing(this.camp.resources.berries, berriesWanted);
+    this.isOnLastWood =
+      this.urgencies.gatherersHut > 0 &&
+      !this.construction.hasFinished('woodcuttersHut') &&
+      this.camp.resources.wood <
+        this.construction.woodNeededFor('woodcuttersHut') + this.construction.woodNeededFor('gatherersHut');
   }
 
   /**
    * How badly the People needs what a hut type brings: 0 when it is not short
    * of it, up to 1 when all that is wanted is missing, and more when it takes
    * more than that. The scale is the same for every shortage, so that they can
-   * be compared.
+   * be compared. Nothing is more urgent than a woodcutter's hut when the People
+   * is on its last Wood.
    */
   urgencyOf(type: BuildableType): number {
-    return type === 'home' ? 0 : this.urgencies[type];
+    if (type === 'home') return 0;
+    return type === 'woodcuttersHut' && this.isOnLastWood ? Infinity : this.urgencies[type];
   }
 
   /**

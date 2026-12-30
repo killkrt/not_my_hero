@@ -18,6 +18,10 @@ export interface WorldState {
    * changed but replaced by another one, so a different list means that the trees have changed.
    */
   readonly trees: readonly Tree[];
+  /**
+   * Every berry bush, also the empty ones. The bushes themselves never change place, but the list is replaced by
+   * another one each time the Berries on one of them change.
+   */
   readonly berryBushes: readonly BerryBush[];
   /**
    * Hidden-grid field, one number per cell as in `terrain.heights`: 1 where no
@@ -82,10 +86,12 @@ export interface BerryBush {
   readonly id: number;
   readonly x: number;
   readonly y: number;
+  /** Units of Berries on it now. At 0 the bush is empty. */
+  readonly berries: number;
 }
 
 /** What a Building is. More types come with later work. */
-export type BuildingType = 'camp' | 'home' | 'woodcuttersHut';
+export type BuildingType = 'camp' | 'home' | 'woodcuttersHut' | 'gatherersHut';
 
 /**
  * A Building, or a Building Site: a Building that is not finished yet

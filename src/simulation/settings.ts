@@ -172,6 +172,7 @@ export interface TrailSettings {
 export interface BuildingsSettings {
   readonly home: BuildingSettings;
   readonly woodcuttersHut: HutSettings;
+  readonly gatherersHut: HutSettings;
 }
 
 export interface BuildingSettings {
@@ -204,7 +205,7 @@ export interface HutSettings extends BuildingSettings {
   readonly plantsNeeded: number;
   /** With this many plants to gather from right beside it, a spot has all that the hut could want. */
   readonly plantsWanted: number;
-  /** How long a worker takes to gather one unit once it is there, such as felling one tree, in seconds. */
+  /** How long a worker takes to gather one unit once it is there, such as felling a tree or picking a unit of Berries, in seconds. */
   readonly gatherSeconds: number;
 }
 
@@ -221,7 +222,7 @@ export interface SitePreferences {
   readonly nearTrails: number;
   /** Open ground between the Building and the others. */
   readonly apart: number;
-  /** Many plants to gather from within the work radius, and close by: trees for a woodcutter's hut. */
+  /** Many plants to gather from within the work radius, and close by: trees for a woodcutter's hut, berry bushes for a gatherer's. */
   readonly nearHarvest: number;
 }
 
@@ -229,6 +230,10 @@ export interface SitePreferences {
 export interface PlantSettings {
   /** How long after it was felled a tree is back, in seconds. */
   readonly treeRegrowSeconds: number;
+  /** Units of Berries on a full bush. */
+  readonly berriesPerBush: number;
+  /** How long after its last Berries were picked a bush is full again, in seconds. */
+  readonly bushRefillSeconds: number;
 }
 
 /** How Villagers do their Jobs. */
@@ -241,6 +246,8 @@ export interface JobSettings {
 export interface ShortageSettings {
   /** The People is short of Wood when the Camp holds less than this, not counting what the Building Sites still need. */
   readonly woodWanted: number;
+  /** The People is short of food when the Camp holds fewer units of Berries than this for each Villager. */
+  readonly berriesWantedPerVillager: number;
 }
 
 /** How Villagers choose spots for Buildings, whatever the Building type. */
@@ -323,7 +330,8 @@ export const defaultSettings: Settings = {
   },
   needs: {
     startingLevelMax: 0.2,
-    hungerPerSecond: 1 / 480,
+    // From just fed to starving in three Days: a unit of Berries lasts one and a half.
+    hungerPerSecond: 1 / 720,
     hungryAt: 0.5,
     hungerPerBerry: 0.5,
     starvingSpeedFactor: 0.5,
@@ -374,6 +382,23 @@ export const defaultSettings: Settings = {
       plantsWanted: 15,
       site: { level: 0.5, nearCamp: 1, nearTrails: 0.4, apart: 0.4, nearHarvest: 2 },
     },
+    // Bushes are far sparser than trees: about one within 30 m, against dozens.
+    // Its share of the workers is room for two huts of 2 among 10 Villagers: the
+    // second one only rises when the first does not bring food enough.
+    gatherersHut: {
+      width: 5,
+      depth: 5,
+      woodCost: 8,
+      workSeconds: 60,
+      room: 0,
+      jobPlaces: 2,
+      workerShare: 0.4,
+      workRadius: 50,
+      gatherSeconds: 6,
+      plantsNeeded: 3,
+      plantsWanted: 2,
+      site: { level: 0.5, nearCamp: 2, nearTrails: 0.4, apart: 0.4, nearHarvest: 3 },
+    },
   },
   construction: {
     secondsBetweenStarts: 2,
@@ -390,13 +415,17 @@ export const defaultSettings: Settings = {
   },
   shortages: {
     woodWanted: 20,
+    berriesWantedPerVillager: 3,
   },
   jobs: {
     workUrge: 0.3,
   },
-  // Four Days.
   plants: {
+    // Four Days.
     treeRegrowSeconds: 960,
+    berriesPerBush: 12,
+    // Two Days.
+    bushRefillSeconds: 480,
   },
 };
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { terrainHeightAt } from '../simulation';
-import type { Tree, WorldState } from '../simulation';
+import type { BerryBush, Tree, WorldState } from '../simulation';
 
 /**
  * Trees and berry bushes as placeholder shapes, drawn with instancing: one
@@ -19,6 +19,8 @@ const TRUNK_HEIGHT = 2.2;
 const CROWN_HEIGHT = 5.5;
 /** A tree that is gone from the state is seen falling over for this many steps. Looks only. */
 const STEPS_TO_FALL = 14;
+/** A bush shows one berry shape per unit of Berries on it, up to this many. */
+const MOST_BERRIES_SHOWN = 24;
 
 export function createPlantsLayer(): PlantsLayer {
   const object = new THREE.Group();
@@ -29,15 +31,19 @@ export function createPlantsLayer(): PlantsLayer {
   const crowns = new InstancedShape(crown, 0x2f6b3a);
   const fallingTrunks = new InstancedShape(trunk, 0x6b4a2e);
   const fallingCrowns = new InstancedShape(crown, 0x2f6b3a);
-  const bushes = new InstancedShape(new THREE.IcosahedronGeometry(0.9, 1).scale(1, 0.7, 1).translate(0, 0.45, 0), 0x8a3f6e);
+  // A bush with Berries is wide and reddish and dotted with them; an empty one is a small, dull green shrub.
+  const bush = new THREE.IcosahedronGeometry(BUSH_RADIUS, 1).scale(1, BUSH_FLATNESS, 1).translate(0, BUSH_MIDDLE, 0);
+  const bushesWithBerries = new InstancedShape(bush, 0x7d4a5e);
+  const emptyBushes = new InstancedShape(bush.clone().scale(0.75, 0.75, 0.75), 0x7f8a4e);
+  const berries = new InstancedShape(new THREE.OctahedronGeometry(0.13, 0), 0xd01f5a);
 
   // What is on screen now. The shapes are only rebuilt when the state's plants change.
   // Every change of the trees gives the state another list of them, also when one goes as another comes back.
   let drawnTrees: WorldState['trees'] | null = null;
   /** The trees felled a moment ago, and the step they were first missed at. */
   let falling: { readonly tree: Tree; readonly since: number }[] = [];
+  // The list of the bushes is replaced in the same way, each time the Berries on one of them change.
   let drawnBushes: WorldState['berryBushes'] | null = null;
-  let drawnBushCount = -1;
 
   return {
     object,
@@ -68,18 +74,49 @@ export function createPlantsLayer(): PlantsLayer {
         fallingTrunks.show(object, falling, placeFalling);
         fallingCrowns.show(object, falling, placeFalling);
       }
-      if (berryBushes !== drawnBushes || berryBushes.length !== drawnBushCount) {
-        bushes.show(object, berryBushes, (bush) => ({
+      if (berryBushes !== drawnBushes) {
+        const placeBush = (bush: BerryBush): Placement => ({
           x: bush.x,
           y: bush.y,
           height: terrainHeightAt(terrain, bush.x, bush.y),
           scale: 0.8 + 0.4 * variation(bush.id),
-        }));
+        });
+        const full = berryBushes.filter((bush) => bush.berries > 0);
+        bushesWithBerries.show(object, full, placeBush);
+        emptyBushes.show(
+          object,
+          berryBushes.filter((bush) => bush.berries === 0),
+          placeBush,
+        );
+        berries.show(
+          object,
+          full.flatMap((bush) => berriesOn(placeBush(bush), Math.min(bush.berries, MOST_BERRIES_SHOWN))),
+          (berry) => berry,
+        );
         drawnBushes = berryBushes;
-        drawnBushCount = berryBushes.length;
       }
     },
   };
+}
+
+const BUSH_RADIUS = 0.9;
+const BUSH_FLATNESS = 0.7;
+const BUSH_MIDDLE = 0.45;
+/** Turning by this much from one berry to the next, in radians, spreads them evenly all around a bush. */
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+/** Where the berries sit on a bush: all around it, from the top down to about half its height. */
+function berriesOn(bush: Placement, count: number): Placement[] {
+  return Array.from({ length: count }, (_, index) => {
+    const up = 0.95 - (0.85 * index) / MOST_BERRIES_SHOWN;
+    const out = Math.sqrt(1 - up * up) * BUSH_RADIUS * bush.scale;
+    return {
+      x: bush.x + out * Math.cos(index * GOLDEN_ANGLE),
+      y: bush.y + out * Math.sin(index * GOLDEN_ANGLE),
+      height: bush.height + (BUSH_MIDDLE + up * BUSH_RADIUS * BUSH_FLATNESS) * bush.scale,
+      scale: 1,
+    };
+  });
 }
 
 interface Placement {

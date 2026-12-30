@@ -1,4 +1,5 @@
 import { Build } from './build';
+import { Bushes } from './bushes';
 import { foundCamp } from './camp';
 import { createClock } from './clock';
 import { Construction } from './construction';
@@ -56,6 +57,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
   const clock = createClock(resolved.clock, resolved.stepSeconds);
   const grid = createGrid(resolved.map, map.heights);
   const woods = new Woods(map.trees, grid, resolved.plants, resolved.stepSeconds);
+  const bushes = new Bushes(map.berryBushes, resolved.plants, resolved.stepSeconds);
   const zones = createZoneField(grid);
 
   const buildings: Building[] = [];
@@ -82,11 +84,11 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
       zones,
       camp,
       buildings,
-      () => [woods.standing, map.berryBushes],
+      () => [woods.standing, bushes.plants],
       random,
     );
     /** What the workers of each hut type gather. */
-    const harvests = { woodcuttersHut: woods };
+    const harvests = { woodcuttersHut: woods, gatherersHut: bushes };
     const construction = new Construction(
       resolved.buildings,
       grid,
@@ -132,7 +134,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
     clock: clock.state,
     terrain: { size: resolved.map.size, heights: map.heights, waterLevel: resolved.map.waterLevel },
     trees: woods.standing,
-    berryBushes: map.berryBushes,
+    berryBushes: bushes.current,
     walkBlocked: grid.walkBlocked,
     buildBlocked: grid.buildBlocked,
     zones,
@@ -147,10 +149,12 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
       state.step += 1;
       clock.setStep(state.step);
       woods.advance();
+      bushes.advance();
       decideWhatToBuild();
       villagers.advance();
       trails.advance();
       state.trees = woods.standing;
+      state.berryBushes = bushes.current;
     },
     submit(intervention) {
       const { x, y, radius } = intervention;
