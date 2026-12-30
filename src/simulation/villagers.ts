@@ -1,21 +1,34 @@
+import { mostUrgent } from './activities';
+import type { Activity, Exertion } from './activities';
 import { cellAt, isInsideMap } from './grid';
 import type { Grid } from './grid';
+import { Eat, passNeeds, Rest } from './needs';
 import type { Path, Pathfinder } from './pathfinding';
 import type { Random } from './random';
-import type { VillagerSettings } from './settings';
-import type { Building, Villager } from './state';
+import type { NeedSettings, VillagerSettings } from './settings';
+import type { Building, Clock, Villager } from './state';
 
 /** A Villager as the Simulation itself sees it: the same facts, but writable. */
-type MutableVillager = { -readonly [K in keyof Villager]: Villager[K] };
+export type MutableVillager = { -readonly [K in keyof Villager]: Villager[K] };
 
 /** What the Simulation keeps about a Villager and the state does not show. */
-interface Errand {
+export interface Errand {
   /** The route being walked, or null when the Villager stands still. */
   path: Path | null;
   /** Where in `path` the next waypoint is. */
   nextWaypoint: number;
   /** Steps the Villager still stands where it is before it strolls on. */
   pauseSteps: number;
+}
+
+/** What an activity needs to get a Villager somewhere. */
+export interface Walker {
+  /**
+   * Bring the Villager beside a Building, one step at a time. Returns true
+   * when it stands there. An activity that goes to one Building after another
+   * calls this for the next one only once it has arrived at the one before.
+   */
+  goBeside(villager: MutableVillager, errand: Errand, building: Building): boolean;
 }
 
 /** How many times a Villager looks for a free spot to stand on before giving up. */
@@ -25,16 +38,24 @@ const SPOT_ATTEMPTS = 200;
  * The Villagers of a People: who they are, where they are, and what each one
  * does at every step.
  *
- * For now a Villager has nothing to do, so it is always idle: it strolls from
- * spot to spot around the Camp, with a pause at each. Walking itself
- * (`walkTo`, `walk`) does not care why the Villager walks.
+ * What it does is the most urgent of its activities (see `Activity`). With none
+ * urgent it is idle: it strolls from spot to spot around the Camp, with a pause
+ * at each. Walking itself (`walkTo`, `walk`) does not care why the Villager walks.
  */
-export class Villagers {
+export class Villagers implements Walker {
   /** The Villagers as the state shows them. */
   readonly list: MutableVillager[] = [];
   /** One per Villager, at the same index as in `list`. */
   private readonly errands: Errand[] = [];
   private camp: Building | null = null;
+  /** What a Villager with nothing urgent to do does. */
+  private readonly idle: Activity = {
+    name: 'idle',
+    urgency: () => 0,
+    act: (villager, errand) => this.strollAbout(villager, errand),
+  };
+  /** Everything else a Villager can choose to do. */
+  private activities: readonly Activity[] = [];
 
   constructor(
     private readonly settings: VillagerSettings,
@@ -42,15 +63,26 @@ export class Villagers {
     private readonly grid: Grid,
     private readonly pathfinder: Pathfinder,
     private readonly random: Random,
+    private readonly needs: NeedSettings,
+    private readonly clock: Clock,
   ) {}
 
   /** Put the starting Villagers beside the Camp: on free ground at most `radius` metres from its centre. */
   settle(camp: Building, radius: number): void {
     this.camp = camp;
+    this.activities = [new Eat(this.needs, camp, this), new Rest(this.needs, camp, this, this.clock)];
     for (let count = 0; count < this.settings.startingCount; count++) {
       const spot = this.pickFreeSpot(camp.x, camp.y, radius);
       if (!spot) continue;
-      this.list.push({ id: this.list.length, x: spot.x, y: spot.y, activity: 'idle' });
+      this.list.push({
+        id: this.list.length,
+        x: spot.x,
+        y: spot.y,
+        activity: 'idle',
+        hunger: this.random.next() * this.needs.startingLevelMax,
+        starving: false,
+        tiredness: this.random.next() * this.needs.startingLevelMax,
+      });
       // Each one waits a different time before its first stroll, so they do not all set off together.
       this.errands.push({ path: null, nextWaypoint: 0, pauseSteps: this.pickPauseSteps(0) });
     }
@@ -61,15 +93,43 @@ export class Villagers {
     for (let index = 0; index < this.list.length; index++) {
       const villager = this.list[index];
       const errand = this.errands[index];
-      if (errand.path) {
-        const arrived = this.walk(villager, errand);
-        if (arrived) errand.pauseSteps = this.pickPauseSteps(this.settings.strollMinPauseSeconds);
-      } else if (errand.pauseSteps > 0) {
-        errand.pauseSteps -= 1;
-      } else {
-        this.stroll(villager, errand);
+      const activity = mostUrgent(this.activities, this.idle, villager);
+      if (activity.name !== villager.activity) {
+        villager.activity = activity.name;
+        errand.path = null;
       }
+      const exertion = activity.act(villager, errand);
+      passNeeds(villager, exertion, this.needs, this.stepSeconds);
     }
+  }
+
+  goBeside(villager: MutableVillager, errand: Errand, building: Building): boolean {
+    if (errand.path) {
+      this.walk(villager, errand);
+      return false;
+    }
+    // Beside means within a circle a little wider than the footprint is from corner to corner.
+    const { x, y, width, depth } = building;
+    const radius = Math.sqrt(width * width + depth * depth) / 2 + this.settings.besideDistance;
+    const dx = villager.x - x;
+    const dy = villager.y - y;
+    if (dx * dx + dy * dy <= radius * radius) return true;
+    const spot = this.pickFreeSpot(x, y, radius);
+    if (spot) this.walkTo(villager, errand, spot.x, spot.y);
+    return false;
+  }
+
+  /** Stroll for one step: walk on, stand still for a while, or set off again. */
+  private strollAbout(villager: MutableVillager, errand: Errand): Exertion {
+    if (errand.path) {
+      const arrived = this.walk(villager, errand);
+      if (arrived) errand.pauseSteps = this.pickPauseSteps(this.settings.strollMinPauseSeconds);
+    } else if (errand.pauseSteps > 0) {
+      errand.pauseSteps -= 1;
+    } else {
+      this.stroll(villager, errand);
+    }
+    return 'awake';
   }
 
   /** Set off for a random spot near the Camp. If the spot turns out unreachable, try another next step. */
@@ -99,7 +159,7 @@ export class Villagers {
   private walk(villager: MutableVillager, errand: Errand): boolean {
     const path = errand.path;
     if (!path) return true;
-    let metres = this.walkSpeed() * this.stepSeconds;
+    let metres = this.walkSpeed(villager) * this.stepSeconds;
     while (errand.nextWaypoint < path.length) {
       const dx = path[errand.nextWaypoint] - villager.x;
       const dy = path[errand.nextWaypoint + 1] - villager.y;
@@ -119,8 +179,8 @@ export class Villagers {
   }
 
   /** How fast a Villager walks now, in metres per second. */
-  private walkSpeed(): number {
-    return this.settings.walkSpeed;
+  private walkSpeed(villager: Villager): number {
+    return this.settings.walkSpeed * (villager.starving ? this.needs.starvingSpeedFactor : 1);
   }
 
   /** How long a Villager stands still before it strolls on, in steps. */

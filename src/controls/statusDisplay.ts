@@ -3,8 +3,8 @@ import { translate } from './i18n';
 
 /**
  * The status display: a few facts of the world, read from the Simulation
- * state and shown as text. For now the day number, the time of day and the
- * number of Villagers.
+ * state and shown as text. For now the day number, the time of day, the
+ * number of Villagers and the Berries at the Camp.
  */
 export interface StatusDisplay {
   /** Show the state as it is now. Call it every frame. */
@@ -23,10 +23,11 @@ export function createStatusDisplay(parent: HTMLElement): StatusDisplay {
   const time = addPart(root, 'status-time');
   const light = addPart(root, 'status-light');
   const villagers = addPart(root, 'status-villagers');
+  const berries = addPart(root, 'status-berries');
   parent.append(root);
 
   return {
-    update({ clock, villagers: people }) {
+    update({ clock, villagers: people, buildings }) {
       // Translated on every update, so the text follows the language switch.
       setText(day, `${translate('day')} ${clock.day}`);
       setText(time, clockTime(clock.timeOfDay));
@@ -34,6 +35,9 @@ export function createStatusDisplay(parent: HTMLElement): StatusDisplay {
       const lightName = translate(clock.isNight ? 'night' : 'daylight');
       if (light.title !== lightName) light.title = lightName;
       setText(villagers, `${translate('villagers')}: ${people.length}`);
+      // A map with no place for a Camp has no Berries to show.
+      const camp = buildings.find((building) => building.type === 'camp');
+      setText(berries, camp ? `${translate('campBerries')}: ${camp.resources.berries}` : '');
     },
   };
 }

@@ -24,6 +24,7 @@ export type {
   DeepPartial,
   MapSettings,
   MovementSettings,
+  NeedSettings,
   Settings,
   VillagerSettings,
 } from './settings';

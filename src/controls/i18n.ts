@@ -20,6 +20,7 @@ const texts = {
     spaceKey: 'Space',
     language: 'Language',
     villagers: 'Villagers',
+    campBerries: 'Berries at the Camp',
   },
   it: {
     seed: 'Seme',
@@ -34,6 +35,7 @@ const texts = {
     spaceKey: 'Spazio',
     language: 'Lingua',
     villagers: 'Abitanti',
+    campBerries: 'Bacche all’Accampamento',
   },
 } as const;
 

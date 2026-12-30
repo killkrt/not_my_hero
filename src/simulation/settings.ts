@@ -12,6 +12,7 @@ export interface Settings {
   readonly clock: ClockSettings;
   readonly camp: CampSettings;
   readonly villagers: VillagerSettings;
+  readonly needs: NeedSettings;
   readonly movement: MovementSettings;
 }
 
@@ -93,6 +94,32 @@ export interface VillagerSettings {
   readonly strollMinPauseSeconds: number;
   /** Longest time a strolling Villager stands still at a spot before walking on, in seconds. */
   readonly strollMaxPauseSeconds: number;
+  /** A Villager is beside a Building when it is at most this far outside the circle around its footprint, in metres. */
+  readonly besideDistance: number;
+}
+
+/** The Needs of a Villager. Each has a level from 0 (no Need at all) to 1 (as strong as it gets). */
+export interface NeedSettings {
+  /** Each Villager starts with Needs at a random level up to this one, so that they do not all act at once. */
+  readonly startingLevelMax: number;
+  /** How fast hunger rises, per second. */
+  readonly hungerPerSecond: number;
+  /** A Villager goes to eat when its hunger is at least this. */
+  readonly hungryAt: number;
+  /** How much one unit of Berries lowers hunger. */
+  readonly hungerPerBerry: number;
+  /** A starving Villager does everything at its normal speed times this. */
+  readonly starvingSpeedFactor: number;
+  /** How fast tiredness rises while awake, per second. */
+  readonly tirednessPerSecond: number;
+  /** A Villager goes to rest, also by day, when its tiredness is at least this. */
+  readonly tiredAt: number;
+  /** A Villager that went to rest by day gets up when its tiredness is down to this. */
+  readonly restedAt: number;
+  /** How fast tiredness falls while resting at the Camp, per second. */
+  readonly restAtCampPerSecond: number;
+  /** How much the night adds to the urge to rest. Above 1, rest comes before any other Need. */
+  readonly nightRestUrge: number;
 }
 
 /** How Villagers find their way on the hidden grid. */
@@ -147,6 +174,19 @@ export const defaultSettings: Settings = {
     strollRadius: 20,
     strollMinPauseSeconds: 2,
     strollMaxPauseSeconds: 8,
+    besideDistance: 2,
+  },
+  needs: {
+    startingLevelMax: 0.2,
+    hungerPerSecond: 1 / 480,
+    hungryAt: 0.5,
+    hungerPerBerry: 0.5,
+    starvingSpeedFactor: 0.5,
+    tirednessPerSecond: 1 / 400,
+    tiredAt: 0.7,
+    restedAt: 0.1,
+    restAtCampPerSecond: 1 / 120,
+    nightRestUrge: 1.5,
   },
   movement: {
     slopeCost: 25,
