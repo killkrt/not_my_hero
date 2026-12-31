@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { terrainHeightAt } from '../simulation';
 import type { Building, BuildingType, WorldState } from '../simulation';
+import { InstancedShape } from './instancedShape';
 
 /**
- * Buildings as placeholder shapes, one shape per Building, standing on its
- * footprint. A Building Site has a shape of its own, which rises as the work
- * goes on and gives way to the Building's shape when it is finished.
+ * Buildings as placeholder shapes standing on their footprints. A Building
+ * Site has a shape of its own, which rises as the work goes on and gives way
+ * to the Building's shape when it is finished.
+ *
+ * Every shape is put together from a few solids. They are drawn with
+ * instancing: one draw call per solid, however many Buildings there are.
  */
 export interface BuildingsLayer {
   readonly object: THREE.Object3D;
@@ -13,61 +17,96 @@ export interface BuildingsLayer {
   sync(state: WorldState): void;
 }
 
-/** How far a shape goes on below its floor, so that no gap shows on a slope. */
-const FOUNDATION = 3;
+/**
+ * The solids, each as large as 1 in every direction and with its middle at the
+ * origin. A cylinder and a cone have as many sides as their name says.
+ */
+const solids = {
+  box: () => new THREE.BoxGeometry(1, 1, 1),
+  /** A roof with four sides, over a square with its sides along x and z. */
+  tent: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
+  /** A roof with two sides, and its ridge along x. */
+  gable: () =>
+    new THREE.ExtrudeGeometry(
+      new THREE.Shape([new THREE.Vector2(-0.5, -0.5), new THREE.Vector2(0.5, -0.5), new THREE.Vector2(0, 0.5)]),
+      { depth: 1, bevelEnabled: false },
+    )
+      .translate(0, 0, -0.5)
+      .rotateY(Math.PI / 2),
+  cylinder10: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 10),
+  cone10: () => new THREE.ConeGeometry(0.5, 1, 10),
+  /** A cylinder lying along x. */
+  log6: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateZ(Math.PI / 2),
+  ball: () => new THREE.IcosahedronGeometry(0.5, 0),
+};
+type Solid = keyof typeof solids;
+const solidNames = Object.keys(solids) as readonly Solid[];
 
-/** The shape on screen for one Building. */
-interface DrawnBuilding {
-  readonly object: THREE.Object3D;
-  /** Make the shape show what changes: the Wood a Building holds, the progress of a Building Site. */
-  readonly update?: (building: Building) => void;
+/**
+ * One solid of a Building's shape. Lengths are in metres, along the width of
+ * the Building (x), upwards from its floor (y) and along its depth (z).
+ */
+interface Part {
+  readonly solid: Solid;
+  /** As 0xRRGGBB. */
+  readonly color: number;
+  readonly size: readonly [x: number, y: number, z: number];
+  /** Where its middle is. */
+  readonly at: readonly [x: number, y: number, z: number];
+  /** How far it is turned about x, in radians. */
+  readonly tilt?: number;
 }
 
 export function createBuildingsLayer(): BuildingsLayer {
   const object = new THREE.Group();
-  /** The shape on screen for each Building, by Building id. */
-  const drawn = new Map<number, DrawnBuilding>();
-  /** The ids of the Buildings drawn as Building Sites. */
-  const drawnAsSite = new Set<number>();
+  const shapes = new Map(solidNames.map((solid) => [solid, new InstancedShape(object, solids[solid]())]));
 
-  function draw(building: Building, state: WorldState): DrawnBuilding {
-    const isSite = building.progress < 1;
-    const shape = isSite ? buildSiteShape(building) : shapes[building.type](building);
-    if (isSite) drawnAsSite.add(building.id);
-    shape.object.position.set(building.x, floorHeight(building, state), building.y);
-    // Simulation rotation turns from east (+x) towards south (+y, Three.js +z); Three.js turns the other way.
-    shape.object.rotation.y = -building.rotation;
-    object.add(shape.object);
-    drawn.set(building.id, shape);
-    return shape;
-  }
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  const color = new THREE.Color();
+  const X_AXIS = new THREE.Vector3(1, 0, 0);
 
-  function erase(id: number, shape: DrawnBuilding): void {
-    object.remove(shape.object);
-    shape.object.traverse((part) => {
-      if (part instanceof THREE.Mesh) part.geometry.dispose();
-    });
-    drawn.delete(id);
-    drawnAsSite.delete(id);
+  /** What the shapes on screen depend on, for each Building one after another: see `hasChanged`. */
+  const shown: number[] = [];
+
+  /** Whether anything that shows on a Building is different from the time before, or there are more or fewer of them. */
+  function hasChanged(buildings: readonly Building[]): boolean {
+    let index = 0;
+    let isDifferent = false;
+    for (const { id, progress, resources } of buildings) {
+      for (const value of [id, progress, resources.wood, resources.berries]) {
+        if (shown[index] !== value) isDifferent = true;
+        shown[index++] = value;
+      }
+    }
+    if (shown.length !== index) isDifferent = true;
+    shown.length = index;
+    return isDifferent;
   }
 
   return {
     object,
     sync(state) {
-      const { buildings } = state;
-      for (const building of buildings) {
-        let shape = drawn.get(building.id);
-        // A finished Building Site makes room for the Building itself.
-        if (shape && building.progress === 1 && drawnAsSite.has(building.id)) {
-          erase(building.id, shape);
-          shape = undefined;
-        }
-        shape ??= draw(building, state);
-        shape.update?.(building);
+      if (!hasChanged(state.buildings)) return;
+      const partsOf = new Map(solidNames.map((solid) => [solid, [] as { part: Part; standing: THREE.Matrix4 }[]]));
+      for (const building of state.buildings) {
+        // Simulation rotation turns from east (+x) towards south (+y, Three.js +z); Three.js turns the other way.
+        const standing = new THREE.Matrix4()
+          .makeRotationY(-building.rotation)
+          .setPosition(building.x, floorHeight(building, state), building.y);
+        for (const part of shapeOf(building)) partsOf.get(part.solid)!.push({ part, standing });
       }
-      if (drawn.size === buildings.length) return;
-      const standing = new Set(buildings.map((building) => building.id));
-      for (const [id, shape] of drawn) if (!standing.has(id)) erase(id, shape);
+      for (const [solid, parts] of partsOf) {
+        const mesh = shapes.get(solid)!.drawn(parts.length);
+        parts.forEach(({ part, standing }, index) => {
+          rotation.setFromAxisAngle(X_AXIS, part.tilt ?? 0);
+          matrix.compose(position.set(...part.at), rotation, scale.set(...part.size)).premultiply(standing);
+          mesh.setMatrixAt(index, matrix);
+          mesh.setColorAt(index, color.setHex(part.color));
+        });
+      }
     },
   };
 }
@@ -85,64 +124,63 @@ function floorHeight({ x, y, width, depth, rotation }: Building, { terrain }: Wo
   return highest;
 }
 
-const shapes: Record<BuildingType, (building: Building) => DrawnBuilding> = {
-  camp: (camp) => ({ object: buildCampShape(camp) }),
-  home: (home) => ({ object: buildHomeShape(home) }),
-  woodcuttersHut: buildWoodcuttersHutShape,
-  gatherersHut: buildGatherersHutShape,
+const finishedShapes: Record<BuildingType, (building: Building) => Part[]> = {
+  camp: campShape,
+  home: homeShape,
+  woodcuttersHut: woodcuttersHutShape,
+  gatherersHut: gatherersHutShape,
 };
+
+function shapeOf(building: Building): Part[] {
+  return building.progress < 1 ? siteShape(building) : finishedShapes[building.type](building);
+}
+
+/** How far a shape goes on below its floor, so that no gap shows on a slope. */
+const FOUNDATION = 3;
+
+/** A box that fills the footprint from far below the floor up to a height. */
+function groundwork({ width, depth }: Building, height: number, color: number): Part {
+  return { solid: 'box', color, size: [width, height + FOUNDATION, depth], at: [0, (height - FOUNDATION) / 2, 0] };
+}
+
+/** The bare earth floor of a hut or a Building Site, a little above the ground. */
+const EARTH_HEIGHT = 0.15;
+const EARTH = 0x7d6247;
 
 const CAMP_WALL_HEIGHT = 1.6;
 const CAMP_ROOF_HEIGHT = 2.6;
 
 /** The Camp: a large tent, as wide and deep as its footprint. */
-function buildCampShape(camp: Building): THREE.Object3D {
-  const shape = new THREE.Group();
-
-  const walls = new THREE.Mesh(
-    new THREE.BoxGeometry(camp.width, CAMP_WALL_HEIGHT + FOUNDATION, camp.depth),
-    material(0xd9c9a3),
-  );
-  walls.position.y = (CAMP_WALL_HEIGHT - FOUNDATION) / 2;
-  shape.add(walls);
-
-  // A four-sided cone, turned so its base is a square with sides along the walls, then stretched over them.
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, CAMP_ROOF_HEIGHT, 4).rotateY(Math.PI / 4), material(0xa5532f));
-  roof.scale.set(camp.width * 1.12, 1, camp.depth * 1.12);
-  roof.position.y = CAMP_WALL_HEIGHT + CAMP_ROOF_HEIGHT / 2;
-  shape.add(roof);
-
-  return shape;
+function campShape(camp: Building): Part[] {
+  return [
+    groundwork(camp, CAMP_WALL_HEIGHT, 0xd9c9a3),
+    {
+      solid: 'tent',
+      color: 0xa5532f,
+      size: [camp.width * 1.12, CAMP_ROOF_HEIGHT, camp.depth * 1.12],
+      at: [0, CAMP_WALL_HEIGHT + CAMP_ROOF_HEIGHT / 2, 0],
+    },
+  ];
 }
 
 const HOME_WALL_HEIGHT = 2.2;
 const HOME_ROOF_HEIGHT = 2;
 const HOME_WALLS = 0xb98d5e;
+const DOOR = 0x5a3b22;
 
 /** A Home: wooden walls under a thatched gable roof, with a door. */
-function buildHomeShape({ width, depth }: Building): THREE.Object3D {
-  const shape = new THREE.Group();
-  shape.add(block(width, HOME_WALL_HEIGHT + FOUNDATION, depth, HOME_WALLS, (HOME_WALL_HEIGHT - FOUNDATION) / 2));
-
-  // The gable, as a triangle across the depth, drawn out along the width.
-  const eaves = depth / 2 + 0.35;
-  const gable = new THREE.Shape([
-    new THREE.Vector2(-eaves, 0),
-    new THREE.Vector2(eaves, 0),
-    new THREE.Vector2(0, HOME_ROOF_HEIGHT),
-  ]);
-  const roofLength = width + 0.7;
-  const roof = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(gable, { depth: roofLength, bevelEnabled: false }).translate(0, 0, -roofLength / 2).rotateY(Math.PI / 2),
-    material(0xd9b64a),
-  );
-  roof.position.y = HOME_WALL_HEIGHT;
-  shape.add(roof);
-
-  const door = block(1, 1.7, 0.1, 0x5a3b22, 0.85);
-  door.position.z = depth / 2 + 0.05;
-  shape.add(door);
-  return shape;
+function homeShape(home: Building): Part[] {
+  const { width, depth } = home;
+  return [
+    groundwork(home, HOME_WALL_HEIGHT, HOME_WALLS),
+    {
+      solid: 'gable',
+      color: 0xd9b64a,
+      size: [width + 0.7, HOME_ROOF_HEIGHT, depth + 0.7],
+      at: [0, HOME_WALL_HEIGHT + HOME_ROOF_HEIGHT / 2, 0],
+    },
+    { solid: 'box', color: DOOR, size: [1, 1.7, 0.1], at: [0, 0.85, depth / 2 + 0.05] },
+  ];
 }
 
 const HUT_BACK_HEIGHT = 1.7;
@@ -156,31 +194,35 @@ const MOST_LOGS_AT_HUT = 16;
  * front, under a green roof that slopes one way. The Wood waiting there lies
  * piled inside.
  */
-function buildWoodcuttersHutShape({ width, depth }: Building): DrawnBuilding {
-  const object = new THREE.Group();
-  object.add(block(width, FOUNDATION + 0.15, depth, 0x7d6247, (0.15 - FOUNDATION) / 2));
-
-  const back = block(width, HUT_BACK_HEIGHT, 0.2, HUT_TIMBER, HUT_BACK_HEIGHT / 2);
-  back.position.z = 0.1 - depth / 2;
-  object.add(back);
-  for (const side of [-1, 1]) {
-    const wall = block(0.2, HUT_BACK_HEIGHT, depth * 0.6, HUT_TIMBER, HUT_BACK_HEIGHT / 2);
-    wall.position.set(side * (width / 2 - 0.1), HUT_BACK_HEIGHT / 2, -depth * 0.2);
-    const post = block(0.24, HUT_FRONT_HEIGHT, 0.24, HUT_TIMBER, HUT_FRONT_HEIGHT / 2);
-    post.position.x = side * (width / 2 - 0.12);
-    post.position.z = depth / 2 - 0.12;
-    object.add(wall, post);
-  }
-
+function woodcuttersHutShape(hut: Building): Part[] {
+  const { width, depth, resources } = hut;
   const rise = HUT_FRONT_HEIGHT - HUT_BACK_HEIGHT;
-  const roof = block(width + 0.6, 0.18, Math.hypot(depth, rise) + 0.6, 0x4f7a4a, (HUT_FRONT_HEIGHT + HUT_BACK_HEIGHT) / 2 + 0.1);
-  roof.rotation.x = -Math.atan2(rise, depth);
-  object.add(roof);
-
-  const pile = new LogPile(MOST_LOGS_AT_HUT, width * 0.6);
-  pile.object.position.z = depth * 0.15;
-  object.add(pile.object);
-  return { object, update: (hut) => pile.show(hut.resources.wood, 0.15) };
+  return [
+    groundwork(hut, EARTH_HEIGHT, EARTH),
+    { solid: 'box', color: HUT_TIMBER, size: [width, HUT_BACK_HEIGHT, 0.2], at: [0, HUT_BACK_HEIGHT / 2, 0.1 - depth / 2] },
+    ...[-1, 1].flatMap((side): Part[] => [
+      {
+        solid: 'box',
+        color: HUT_TIMBER,
+        size: [0.2, HUT_BACK_HEIGHT, depth * 0.6],
+        at: [side * (width / 2 - 0.1), HUT_BACK_HEIGHT / 2, -depth * 0.2],
+      },
+      {
+        solid: 'box',
+        color: HUT_TIMBER,
+        size: [0.24, HUT_FRONT_HEIGHT, 0.24],
+        at: [side * (width / 2 - 0.12), HUT_FRONT_HEIGHT / 2, depth / 2 - 0.12],
+      },
+    ]),
+    {
+      solid: 'box',
+      color: 0x4f7a4a,
+      size: [width + 0.6, 0.18, Math.hypot(depth, rise) + 0.6],
+      at: [0, (HUT_FRONT_HEIGHT + HUT_BACK_HEIGHT) / 2 + 0.1, 0],
+      tilt: -Math.atan2(rise, depth),
+    },
+    ...logPile(Math.min(resources.wood, MOST_LOGS_AT_HUT), width * 0.6, EARTH_HEIGHT, depth * 0.15),
+  ];
 }
 
 const ROUND_WALL_HEIGHT = 1.9;
@@ -193,68 +235,56 @@ const BERRIES_PER_ROW = 8;
  * A gatherer's hut: a round hut of pale wattle under a pointed red roof, at the
  * back of its ground. The Berries waiting there lie on a table in front.
  */
-function buildGatherersHutShape({ width, depth }: Building): DrawnBuilding {
-  const object = new THREE.Group();
-  object.add(block(width, FOUNDATION + 0.15, depth, 0x7d6247, (0.15 - FOUNDATION) / 2));
-
+function gatherersHutShape(hut: Building): Part[] {
+  const { width, depth, resources } = hut;
   const radius = Math.min(width, depth) * 0.36;
   const middle = radius - depth / 2 + 0.15;
-  const walls = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, ROUND_WALL_HEIGHT, 10), material(0xe3d3a8));
-  walls.position.set(0, ROUND_WALL_HEIGHT / 2, middle);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(radius + 0.5, ROUND_ROOF_HEIGHT, 10), material(0xa8475f));
-  roof.position.set(0, ROUND_WALL_HEIGHT + ROUND_ROOF_HEIGHT / 2 - 0.05, middle);
-  const door = block(0.9, 1.5, 0.2, 0x5a3b22, 0.75);
-  door.position.z = middle + radius - 0.05;
-  object.add(walls, roof, door);
-
   const tableZ = depth / 2 - 0.55;
-  const table = block(width * 0.7, 0.6, 0.8, HUT_TIMBER, 0.45);
-  table.position.z = tableZ;
-  object.add(table);
   const spacing = (width * 0.6) / (BERRIES_PER_ROW - 1);
-  const berries = Array.from({ length: MOST_BERRIES_AT_HUT }, (_, index) => {
-    const berry = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), material(0xd01f5a));
-    berry.position.set(
-      ((index % BERRIES_PER_ROW) - (BERRIES_PER_ROW - 1) / 2) * spacing,
-      0.88,
-      tableZ + (Math.floor(index / BERRIES_PER_ROW) - 1) * 0.25,
-    );
-    object.add(berry);
-    return berry;
-  });
-  return {
-    object,
-    update: (hut) => berries.forEach((berry, index) => (berry.visible = index < hut.resources.berries)),
-  };
+  return [
+    groundwork(hut, EARTH_HEIGHT, EARTH),
+    {
+      solid: 'cylinder10',
+      color: 0xe3d3a8,
+      size: [radius * 2, ROUND_WALL_HEIGHT, radius * 2],
+      at: [0, ROUND_WALL_HEIGHT / 2, middle],
+    },
+    {
+      solid: 'cone10',
+      color: 0xa8475f,
+      size: [radius * 2 + 1, ROUND_ROOF_HEIGHT, radius * 2 + 1],
+      at: [0, ROUND_WALL_HEIGHT + ROUND_ROOF_HEIGHT / 2 - 0.05, middle],
+    },
+    { solid: 'box', color: DOOR, size: [0.9, 1.5, 0.2], at: [0, 0.75, middle + radius - 0.05] },
+    { solid: 'box', color: HUT_TIMBER, size: [width * 0.7, 0.6, 0.8], at: [0, 0.45, tableZ] },
+    ...Array.from({ length: Math.min(resources.berries, MOST_BERRIES_AT_HUT) }, (_, index): Part => ({
+      solid: 'ball',
+      color: 0xd01f5a,
+      size: [0.3, 0.3, 0.3],
+      at: [
+        ((index % BERRIES_PER_ROW) - (BERRIES_PER_ROW - 1) / 2) * spacing,
+        0.88,
+        tableZ + (Math.floor(index / BERRIES_PER_ROW) - 1) * 0.25,
+      ],
+    })),
+  ];
 }
 
 const LOG_RADIUS = 0.16;
 const LOGS_PER_LAYER = 4;
 
-/** A pile of logs, one per unit of Wood. */
-class LogPile {
-  readonly object = new THREE.Group();
-  private readonly logs: THREE.Mesh[] = [];
-
-  constructor(mostLogs: number, logLength: number) {
-    for (let index = 0; index < mostLogs; index++) {
-      const log = new THREE.Mesh(
-        new THREE.CylinderGeometry(LOG_RADIUS, LOG_RADIUS, logLength, 6).rotateZ(Math.PI / 2),
-        material(0x8a5a33),
-      );
-      log.position.z = ((index % LOGS_PER_LAYER) - (LOGS_PER_LAYER - 1) / 2) * LOG_RADIUS * 2.1;
-      this.logs.push(log);
-      this.object.add(log);
-    }
-  }
-
-  /** Show this many logs, piled up from a height of `floor`. */
-  show(count: number, floor: number): void {
-    this.logs.forEach((log, index) => {
-      log.visible = index < count;
-      log.position.y = floor + LOG_RADIUS + Math.floor(index / LOGS_PER_LAYER) * LOG_RADIUS * 2;
-    });
-  }
+/** A pile of logs, one per unit of Wood, on a floor at height `floor`. */
+function logPile(count: number, logLength: number, floor: number, z: number): Part[] {
+  return Array.from({ length: count }, (_, index) => ({
+    solid: 'log6',
+    color: 0x8a5a33,
+    size: [logLength, LOG_RADIUS * 2, LOG_RADIUS * 2],
+    at: [
+      0,
+      floor + LOG_RADIUS + Math.floor(index / LOGS_PER_LAYER) * LOG_RADIUS * 2,
+      z + ((index % LOGS_PER_LAYER) - (LOGS_PER_LAYER - 1) / 2) * LOG_RADIUS * 2.1,
+    ],
+  }));
 }
 
 const POST_HEIGHT = HOME_WALL_HEIGHT + 0.4;
@@ -264,52 +294,24 @@ const POST_HEIGHT = HOME_WALL_HEIGHT + 0.4;
  * each corner, the Wood delivered so far as a pile of logs, and walls that rise
  * between the posts as the work goes on, while the pile goes down.
  */
-function buildSiteShape({ width, depth, woodCost }: Building): DrawnBuilding {
-  const object = new THREE.Group();
-  object.add(block(width, FOUNDATION + 0.15, depth, 0x7d6247, (0.15 - FOUNDATION) / 2));
+function siteShape(site: Building): Part[] {
+  const { width, depth, progress, resources } = site;
+  const parts = [groundwork(site, EARTH_HEIGHT, EARTH)];
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
-      const post = block(0.22, POST_HEIGHT, 0.22, 0xe0c48f, POST_HEIGHT / 2);
-      post.position.x = side * (width / 2 - 0.11);
-      post.position.z = end * (depth / 2 - 0.11);
-      object.add(post);
+      parts.push({
+        solid: 'box',
+        color: 0xe0c48f,
+        size: [0.22, POST_HEIGHT, 0.22],
+        at: [side * (width / 2 - 0.11), POST_HEIGHT / 2, end * (depth / 2 - 0.11)],
+      });
     }
   }
-
-  const walls = block(width - 0.2, 1, depth - 0.2, HOME_WALLS, 0);
-  object.add(walls);
-
-  const pile = new LogPile(woodCost, Math.min(2.2, width * 0.6));
-  object.add(pile.object);
-
-  return {
-    object,
-    update(site) {
-      const height = HOME_WALL_HEIGHT * site.progress;
-      walls.visible = height > 0;
-      walls.scale.y = Math.max(height, 0.01);
-      walls.position.y = 0.15 + height / 2;
-      // The pile lies on top of what is built so far.
-      pile.show(Math.ceil(site.resources.wood * (1 - site.progress)), 0.15 + height);
-    },
-  };
-}
-
-/** A box with its middle at height `y`. */
-function block(width: number, height: number, depth: number, color: number, y: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material(color));
-  mesh.position.y = y;
-  return mesh;
-}
-
-const materials = new Map<number, THREE.Material>();
-
-/** One material per colour, shared by all the shapes. */
-function material(color: number): THREE.Material {
-  let shared = materials.get(color);
-  if (!shared) {
-    shared = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, flatShading: true });
-    materials.set(color, shared);
+  const height = HOME_WALL_HEIGHT * progress;
+  if (height > 0) {
+    parts.push({ solid: 'box', color: HOME_WALLS, size: [width - 0.2, height, depth - 0.2], at: [0, EARTH_HEIGHT + height / 2, 0] });
   }
-  return shared;
+  // The pile lies on top of what is built so far.
+  parts.push(...logPile(Math.ceil(resources.wood * (1 - progress)), Math.min(2.2, width * 0.6), EARTH_HEIGHT + height, 0));
+  return parts;
 }
