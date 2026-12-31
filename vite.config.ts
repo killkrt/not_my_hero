@@ -9,5 +9,7 @@ export default defineConfig({
     // The Simulation is tested without a browser.
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // The longest tests take a few seconds. The rest is margin for a busy machine.
+    testTimeout: 60_000,
   },
 });

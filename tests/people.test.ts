@@ -108,7 +108,8 @@ describe('the starting People', () => {
 
     const isBlocked = (cx: number, cy: number) => {
       const cell = cy * terrain.size + cx;
-      expect(buildBlocked[cell]).toBe(walkBlocked[cell]);
+      // A plain check: `expect` for each of a million cells takes seconds.
+      if (buildBlocked[cell] !== walkBlocked[cell]) throw new Error(`cell (${cx}, ${cy}) is blocked in one way only`);
       return walkBlocked[cell] !== 0;
     };
 

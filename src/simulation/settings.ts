@@ -322,7 +322,7 @@ export const defaultSettings: Settings = {
   },
   villagers: {
     startingCount: 10,
-    walkSpeed: 1.4,
+    walkSpeed: 1.8,
     strollRadius: 20,
     strollMinPauseSeconds: 2,
     strollMaxPauseSeconds: 8,
@@ -380,8 +380,9 @@ export const defaultSettings: Settings = {
       gatherSeconds: 12,
       plantsNeeded: 12,
       plantsWanted: 15,
-      site: { level: 0.5, nearCamp: 1, nearTrails: 0.4, apart: 0.4, nearHarvest: 2 },
+      site: { level: 0.5, nearCamp: 2, nearTrails: 0.4, apart: 0.4, nearHarvest: 2 },
     },
+    // Closeness to the Camp counts a lot for both huts: Laborers carry one unit at a time, and that limits the village.
     // Bushes are far sparser than trees: about one within 30 m, against dozens.
     // Its share of the workers is room for two huts of 2 among 10 Villagers: the
     // second one only rises when the first does not bring food enough.
@@ -397,7 +398,7 @@ export const defaultSettings: Settings = {
       gatherSeconds: 6,
       plantsNeeded: 3,
       plantsWanted: 2,
-      site: { level: 0.5, nearCamp: 2, nearTrails: 0.4, apart: 0.4, nearHarvest: 3 },
+      site: { level: 0.5, nearCamp: 4, nearTrails: 0.4, apart: 0.4, nearHarvest: 3 },
     },
   },
   construction: {
