@@ -17,37 +17,29 @@ export interface GameLoopOptions {
   readonly advance: () => void;
   /** Called once per frame, after the steps of that frame. */
   readonly onFrame: (frame: Frame) => void;
-  /** Most steps in one frame, so that a slow frame cannot snowball. */
-  readonly maxStepsPerFrame?: number;
 }
 
 export interface GameLoop {
   /** Game seconds per real second: 1 is normal speed, 0 is paused. */
   speed: number;
+  /** Call it once. The loop then runs for as long as the page is open. */
   start(): void;
-  stop(): void;
 }
 
-const DEFAULT_MAX_STEPS_PER_FRAME = 8;
+/** Most steps in one frame, so that a slow frame cannot snowball. */
+const MAX_STEPS_PER_FRAME = 8;
 
 export function createGameLoop(options: GameLoopOptions): GameLoop {
   const { stepSeconds, advance, onFrame } = options;
-  const maxStepsPerFrame = options.maxStepsPerFrame ?? DEFAULT_MAX_STEPS_PER_FRAME;
 
   /** Game time owed to the Simulation and not yet stepped, in seconds. */
   let owedSeconds = 0;
   let lastFrameMs: number | null = null;
-  let frameRequest: number | null = null;
 
   const loop: GameLoop = {
     speed: 1,
     start() {
-      if (frameRequest === null) frameRequest = requestAnimationFrame(frame);
-    },
-    stop() {
-      if (frameRequest !== null) cancelAnimationFrame(frameRequest);
-      frameRequest = null;
-      lastFrameMs = null;
+      requestAnimationFrame(frame);
     },
   };
 
@@ -57,9 +49,9 @@ export function createGameLoop(options: GameLoopOptions): GameLoop {
 
     owedSeconds += realSeconds * loop.speed;
     let steps = Math.floor(owedSeconds / stepSeconds);
-    if (steps > maxStepsPerFrame) {
+    if (steps > MAX_STEPS_PER_FRAME) {
       // Too far behind: do what fits in a frame and forget the rest.
-      steps = maxStepsPerFrame;
+      steps = MAX_STEPS_PER_FRAME;
       owedSeconds = 0;
     } else {
       owedSeconds -= steps * stepSeconds;
@@ -67,7 +59,7 @@ export function createGameLoop(options: GameLoopOptions): GameLoop {
     for (let step = 0; step < steps; step++) advance();
 
     onFrame({ realSeconds, stepProgress: owedSeconds / stepSeconds });
-    frameRequest = requestAnimationFrame(frame);
+    requestAnimationFrame(frame);
   }
 
   return loop;

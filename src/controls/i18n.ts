@@ -67,11 +67,6 @@ let current: Language = browserLanguage();
 document.documentElement.lang = current;
 const followers: Array<(language: Language) => void> = [];
 
-/** The language the game text is shown in now. */
-export function currentLanguage(): Language {
-  return current;
-}
-
 /** Switch the game text to another language. */
 export function setLanguage(language: Language): void {
   if (language === current) return;
