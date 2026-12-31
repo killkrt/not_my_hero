@@ -6,14 +6,14 @@ Read first: `../spec.md` (sections "Solution", "Testing Decisions", "Further Not
 
 **Blocked by:** 08, 09
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] A whole-village test, through the Simulation interface only: from a fresh world with one Housing Zone and one Foraging Zone painted, after ten Days there are Homes for every Villager, both huts are staffed, the Camp holds Wood and Berries, no Villager is starving, and Trails link the Camp to the huts.
 - [x] The same test passes on several seeds.
 - [x] A determinism test: the same seed and the same Interventions at the same steps give an identical state after ten Days.
 - [x] A scale measurement: a world created with 300 Villagers through the settings is stepped for a Day at 4x, and the time per step is written down in the ticket's comments, with a note on whether it fits a smooth frame.
 - [x] Any performance problem found is either fixed or recorded as a new ticket; it is not left silent.
-- [ ] A manual playthrough in the browser of at least five Days at mixed speeds, checking every user story in the spec; anything that fails is fixed or recorded.
+- [x] A manual playthrough in the browser of at least five Days at mixed speeds, checking every user story in the spec; anything that fails is fixed or recorded.
 - [x] Starting values are adjusted so that an untouched village with sensible Zones neither starves nor stalls; the final values are updated in the spec's table.
 - [x] `docs/game-design.md` is updated where this milestone changed a decision.
 - [x] All tests pass and the game builds.
@@ -23,7 +23,7 @@ Read first: `../spec.md` (sections "Solution", "Testing Decisions", "Further Not
 
 Implementation notes (ticket 10):
 
-- **Two boxes left open.** The playthrough was done by a driven browser, not by a person: see "User stories" for what is left to judge. The closing commit on the milestone branch belongs to whoever merges this ticket's branch.
+- **Playthrough by a person.** The user reported it done on 2026-12-31, with the new look, and asked for the merge into `main`. The one described under "User stories" was done earlier by a driven browser.
 - **User's decision: the first woodcutter's hut is free when Wood is lacking.** While no woodcutter's hut stands, its Building Site costs nothing once the Wood at the Camp and in the hands of the Laborers is less than it still needs (`Huts.freeTheFirstWoodcuttersHut`). A site that already has some Wood is finished with that; units still on their way to it go to another site, or back to the Camp. Wood in hand counts, so a site is not freed while its last units are being carried. The rule of ticket 08 that kept the last Wood for the woodcutter's hut is gone. Tested: all the Wood used by Homes, a site caught halfway, the second hut not free, a wood zoned only after everybody starves, a Foraging Zone with bushes and no trees.
 - **What stays possible.** With no trees zoned and all the Wood used up, no gatherer's hut can rise either: the People waits until the Player zones a wood. With 10 Villagers the three Homes leave 10 Wood, enough for one gatherer's hut, and that one fed the village for 20 Days on all 11 seeds tried.
 - **Values changed.** `villagers.walkSpeed` 1.4 to 1.8 m/s; closeness to the Camp (`site.nearCamp`) 1 to 2 for the woodcutter's hut and 2 to 4 for the gatherer's. Carrying one unit at a time is what limits a village. Before, the Berries of some seeds only just kept up, and seed 10 starved from Day 23 on. The spec's table also gained the values that earlier tickets chose, hunger included.
