@@ -72,8 +72,8 @@ Seven Zone Types: Housing, Farming, Crafting, Mining, Foraging, Training, Sacred
 **Who starts a construction.**
 - A Home is started by Villagers who have none, for example a new couple.
 - Every other Building is started by the People's most urgent shortage that the Zone can answer (no planks: a sawmill).
-- The first woodcutter's hut is free when Wood is lacking: a People that has none and not enough Wood for one builds it without Wood. It still needs time and trees. Otherwise a People that has used up its Wood could never build again.
-- A hut goes up only where there is enough to gather around it, and only a share of the Villagers works in huts of the same type, so that Laborers are always left to carry and build.
+- The first woodcutter's hut and the first gatherer's hut are free when Wood is lacking: a People that has none and not enough Wood for one builds it without Wood. It still needs time, and trees or bushes. Otherwise a People that has used up its Wood could never build again, or would starve for lack of 8 Wood.
+- A hut goes up only where there is enough to gather around it, and only when the last one of its type is full and has not ended the shortage within a Day.
 
 **Where.** Each free spot in the Zone gets a score: better if flat, close to what that Building needs (trees for a woodcutter, a Storehouse, Trails), and not crowded against other Buildings.
 
@@ -109,7 +109,7 @@ Possible later additions, not planned yet: grain, flour, and bread; tools made o
 - **Decisions.** Each Villager acts on its most urgent Need: hunger, tiredness, distance from Home, work. At night Villagers go Home and rest. The approach is in ADR 0003.
 - **Knowledge.** One Known World per People, shared at once. Villagers also leave Traces about Resources and dangers.
 - **Exploration.** It happens by itself: hunters, gatherers, and woodcutters go where the Resources are, and idle Laborers wander past the edge of the Known World. There is no explorer Job.
-- **Jobs.** Each adult picks a free place of work in a Building and keeps it. Adults without a Job are Laborers: they carry and build.
+- **Jobs.** Adults with a place of work in a Building have a Job; the others are Laborers, who carry and build. They change work on their own as the needs of the People change: to the good that is short, or to carrying when goods pile up where they are gathered. Whoever takes up a work, that of a Laborer included, stays with it for at least one Day.
 - **Life cycle.** Two adults of the same People form a stable couple. A couple has children only if it has a Home, so the number of Homes limits growth. Children do not work.
 - **Death.** Laborers carry the dead to a Graveyard. Without one, the dead stay where they fell and spread Disease.
 - **Disease.** A Villager is healthy or sick. Contagion passes by closeness (same Home, same workplace) and starts more easily in winter and early spring and near unburied dead. The sick stay Home, weaken, and may die; they recover sooner if someone brings them Herbs from the Storehouse.

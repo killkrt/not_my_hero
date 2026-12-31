@@ -10,7 +10,7 @@ The Player has a design for a city builder with indirect control, but nothing to
 
 ## Solution
 
-A first playable version in the browser. The Player opens the game and sees a generated map with one People: a Camp and 10 Villagers. The Player paints Housing and Foraging Zones with a brush. The Villagers, on their own, put up a woodcutter's hut and a gatherer's hut in the Foraging Zone, take up Jobs there, fell trees and pick Berries, carry Wood and Berries by hand to the Camp, and build Homes in the Housing Zone for those who have none. They get hungry and eat, get tired and rest, and go Home at night. Trails appear where they walk most. The Player can pause, speed up time, and move the camera to watch.
+A first playable version in the browser. The Player opens the game and sees a generated map with one People: a Camp and 10 Villagers. The Player paints Housing and Foraging Zones with a brush. The Villagers, on their own, put up a woodcutter's hut and a gatherer's hut in the Foraging Zone, take up Jobs there and change them as the village needs, fell trees and pick Berries, carry Wood and Berries by hand to the Camp, and build Homes in the Housing Zone for those who have none. They get hungry and eat, get tired and rest, and go Home at night. Trails appear where they walk most. The Player can pause, speed up time, and move the camera to watch.
 
 There is no way to lose and no goal yet. The milestone is done when the village visibly lives without the Player doing anything but painting Zones.
 
@@ -73,7 +73,7 @@ There is no way to lose and no goal yet. The milestone is done when the village 
 ### Jobs
 
 40. As a Player, I want each hut to offer a few Job places, so that Buildings need workers.
-41. As a Player, I want a Villager to pick a free Job on its own and keep it, so that each Villager has a readable identity.
+41. As a Player, I want Villagers to change work on their own as the village needs, between the huts and the work of a Laborer, each staying with the same work for at least one Day, so that the village answers what is short and I can still follow who does what.
 42. As a Player, I want Villagers without a Job to be Laborers who carry and build, so that someone always does the hauling.
 43. As a Player, I want a woodcutter to fell trees near its hut and a gatherer to pick Berries near its hut, so that where a hut stands decides what gets harvested.
 
@@ -169,7 +169,11 @@ All randomness comes from a generator seeded at creation. Nothing in the simulat
 
 ### Jobs and logistics
 
-- Each hut offers a fixed number of Job places. An adult without a Job takes a free place and keeps it; Villagers without a Job are Laborers.
+- Each hut offers a fixed number of Job places. Villagers without a Job are Laborers.
+- **Villagers change work as the People needs.** What is gathered already comes first: when there are fewer than half the Laborers it takes for the goods waiting in the huts and for the Building Sites, workers leave their huts to carry and build, those of the farthest hut first, and no Laborer takes a Job. Otherwise Laborers take free places where Wood or food is short, and workers move from a hut whose good is plentiful to one whose good is clearly shorter. Goods waiting in the huts do not count as short.
+- **One Day at least.** Whoever takes up a work, that of a Laborer included, stays with it for one Day. At the start of the game everybody is free to take a Job at once. When nobody may change yet, a new hut waits for its workers.
+- **Somebody always stays.** The last Laborer never takes a Job, and the last woodcutter and the last gatherer stay too. With fewer than 4 Villagers only the first of these holds; one all alone does each work in its turn.
+- A Villager that changes work first delivers what it has in its hands.
 - A woodcutter fells the nearest tree within the work radius of its hut and brings the Wood to the hut. A gatherer does the same with berry bushes.
 - Laborers carry Resources from huts to the Camp and from the Camp to Building Sites.
 - A Villager carries one unit at a time.
@@ -178,8 +182,8 @@ All randomness comes from a generator seeded at creation. Nothing in the simulat
 ### Construction
 
 - **Homes** are started by Villagers who have none, when a Housing Zone has a suitable free spot and no Home under construction already has room for them.
-- **Huts** are started by the People's most urgent shortage that a Foraging Zone can answer: Wood shortage starts a woodcutter's hut, food shortage a gatherer's hut. No new hut of a type starts while one is under construction or has free Job places.
-- **The first woodcutter's hut is free when Wood is lacking.** While the People has no woodcutter's hut and the Camp's Wood is not enough for one, Villagers build it without Wood, or with what its Building Site has already got if the Wood runs out halfway. It still takes the building time and a Foraging Zone with trees. Every later hut costs its Wood. This way the People can always get Wood again, so a gatherer's hut and the Homes may use the last of it.
+- **Huts** are started by the People's most urgent shortage that a Foraging Zone can answer: Wood shortage starts a woodcutter's hut, food shortage a gatherer's hut. No new hut of a type starts while one is under construction or has free Job places, for a Day after the last one was finished, or when everybody is needed more elsewhere. A shortage of Wood never counts as more than "all of it is missing", however much the Building Sites want, while hungry Villagers add to the shortage of food: food comes first when both are missing.
+- **The first hut of each type is free when Wood is lacking.** While the People has no woodcutter's hut and the Camp's Wood is not enough for one, Villagers build it without Wood, or with what its Building Site has already got if the Wood runs out halfway. The same holds for the first gatherer's hut. It still takes the building time and a Foraging Zone with trees or bushes. Every later hut costs its Wood. This way the People can always get Wood and food again.
 - **Site choice.** Every candidate spot in the Zone gets a score: flatter is better, closer to what the Building needs is better (trees, bushes, the Camp, Trails), too close to other Buildings is worse. The best spot wins, at a rotation that fits the ground.
 - **Flow.** A Building Site is created, Laborers deliver the Wood it costs, then Laborers build it over time. If Wood runs out the Building Site waits.
 - **Erasing a Zone** stops new construction there. Buildings already standing stay as they are in this milestone; dismantling comes in milestone 2.
@@ -208,9 +212,12 @@ All live in the settings object and are meant to be tuned by playing.
 | Camp starting stock | 40 Wood, 40 Berries |
 | Home cost / room | 10 Wood / 4 Villagers |
 | Woodcutter's hut cost / Job places | 8 Wood / 2 (the first is free when Wood is lacking) |
-| Gatherer's hut cost / Job places | 8 Wood / 2 |
+| Gatherer's hut cost / Job places | 8 Wood / 4 (the first is free when Wood is lacking) |
 | Building time, for one Villager | Home 90 s, huts 60 s; at most 3 build together |
-| Most Villagers with their Job in huts of one type | woodcutters 1 in 5, gatherers 2 in 5 |
+| Shortest time in the same work | 1 Day |
+| Worth leaving a hut for | another work needed more by at least half of all it wants |
+| Laborers wanted | 1 for every 3 units waiting to be carried, and 1 for each Building Site ready to be built |
+| Between a finished hut and the next of its type | at least 1 Day |
 | Work radius / plants a hut needs within it | woodcutter 30 m / 12 trees, gatherer 50 m / 3 bushes |
 | Time to gather one unit | Wood 12 s, Berries 6 s |
 | Wood shortage | fewer than 20 Wood to spare |
@@ -258,4 +265,4 @@ Everything below is decided in `docs/game-design.md` and belongs to later milest
 - **Scale.** This milestone has 10 Villagers, but the target is 100 to 300 at 4x. Before closing the milestone, run the simulation once with 300 Villagers created through the settings and note the time per step, so that any performance problem is known before milestone 2.
 - **Git.** Per the project rules, the milestone gets its own branch and ends with a commit.
 - **Glossary.** This spec introduces Building Site, now in `GLOSSARY.md`. "Woodcutter's hut" and "gatherer's hut" are Building types, not glossary terms.
-- **Jobs arrive early.** `docs/game-design.md` lists Jobs under milestone 2. This milestone includes them in their final form for the two huts only, because without them no Wood or Berries would be gathered; milestone 2 extends them to every Building.
+- **Jobs arrive early.** `docs/game-design.md` lists Jobs under milestone 2. This milestone includes them for the two huts only, because without them no Wood or Berries would be gathered; milestone 2 extends them to every Building.

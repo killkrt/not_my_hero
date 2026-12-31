@@ -28,5 +28,20 @@ Options to weigh:
 - Let gatherers eat what they have picked, at their hut, so that the ones who bring the food recover first.
 - Raise the starving speed (now half; the spec fixes it).
 
-- [ ] The option is chosen with the user.
-- [ ] The table above is measured again after the change.
+- [x] The option is chosen with the user.
+- [x] The table above is measured again after the change.
+
+## Comments
+
+**User's decision: the first gatherer's hut is free too when Wood is lacking.** Built in ticket 13, together with Villagers that change work as the village needs.
+
+Days until nobody starves any more, seeds 1 to 24. The Foraging Zone of 90 m around the Camp is painted late, and a Housing Zone of 22 m, 25 m east of the Camp, at the same moment. "Before" is the milestone just before ticket 13, measured again in the same way, because the seeds and Zones of the first table were not written down.
+
+| Camp at the start | Zones painted after | Before: range (average) | After: range (average) |
+| --- | --- | --- | --- |
+| 40 Wood, 40 Berries (default) | 5 Days | 0 to 9 (4.7) | 0 on every seed |
+| 30 Wood, no Berries | 4 Days | 4 to 15 (9.5) | 2 to 9 (4.6) |
+| nothing | 4 Days | 7 to 27 (17.1) | 1 to 9 (3.7) |
+| 40 Wood, 40 Berries, 20 Villagers | 5 Days | 6 to 19 (12.6) | 3 to 11 (6.6) |
+
+The free hut is only part of it. Food now comes before Wood when both are missing and Villagers are hungry, a gatherer's hut has 4 Job places instead of 2, and workers carry when goods wait.
