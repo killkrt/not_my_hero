@@ -137,7 +137,7 @@ The interface has four parts and nothing else:
 - **Create** a world from a seed and a settings object. Every tuning number lives in the settings, with defaults.
 - **Submit an Intervention.** In this milestone: paint a brush stroke (centre, radius, Zone Type) or erase one (centre, radius).
 - **Advance** by exactly one fixed step.
-- **Read the state**, read-only: the clock (day number, time of day, night or day); terrain heights and water level; the Zone field; the Trail wear field; Villagers (position, Need levels, current activity, carried Resource, Home, Job); Buildings and Building Sites (type, position, rotation, progress, Resources held, Job places); trees and berry bushes.
+- **Read the state**, read-only: the clock (day number, time of day, night or day); terrain heights and water level; the Zone field; the Trail wear field; Villagers (position, Need levels, current activity, whether it is gathering or building at this moment, carried Resource, Home, Job); Buildings and Building Sites (type, position, rotation, progress, Resources held, Job places); trees and berry bushes.
 
 All randomness comes from a generator seeded at creation. Nothing in the simulation reads the system clock or any global random source.
 
