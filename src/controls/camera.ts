@@ -48,8 +48,8 @@ export function createCameraControls(element: HTMLElement, terrain: Terrain, sta
   let targetY = clamp(start?.y ?? size / 2, 0, size);
   /** Direction from the target to the camera, as an angle on the ground. */
   let turn = 0.6;
-  /** Angle of the camera above the horizon. */
-  let tilt = 0.8;
+  /** Angle of the camera above the horizon. It starts low, with the horizon in sight. */
+  let tilt = 0.36;
   let distance = clamp(start?.distance ?? 260, MIN_DISTANCE, MAX_DISTANCE);
 
   const keysDown = new Set<string>();

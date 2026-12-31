@@ -10,17 +10,23 @@ import { createBrushCursorLayer } from './brushCursor';
 import type { BrushCursor } from './brushCursor';
 import { pickGround } from './groundPick';
 import { createBuildingsLayer } from './buildings';
+import { createGrass } from './grass';
+import { createGroundFields } from './groundFields';
+import { createGroundLook } from './groundLook';
 import { createLighting } from './lighting';
 import { createPlantsLayer } from './plants';
-import { buildTerrainMesh, buildWaterMesh } from './terrainMesh';
+import { createSky } from './sky';
+import { scatterStones } from './stones';
+import { buildLand } from './terrainMesh';
 import { createTrailsLayer } from './trailsLayer';
 import type { CameraView } from './view';
-import { createZonesLayer } from './zonesLayer';
 import { createVillagersLayer } from './villagers';
+import { buildWaterMesh } from './water';
+import { createZonesLayer } from './zonesLayer';
 
 export type { BrushCursor } from './brushCursor';
 export type { CameraView, WorldPoint } from './view';
-export { zoneColors } from './zonesLayer';
+export { zoneColors } from './groundLook';
 
 export interface Renderer {
   /**
@@ -40,37 +46,43 @@ export interface Renderer {
   showBrushCursor(cursor: BrushCursor | null): void;
 }
 
-const SKY = 0xa9c9e8;
-
 export function createRenderer(canvas: HTMLCanvasElement, state: WorldState): Renderer {
   const webgl = new THREE.WebGLRenderer({ canvas, antialias: true });
   webgl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  webgl.toneMapping = THREE.ACESFilmicToneMapping;
+  webgl.shadowMap.enabled = true;
+  webgl.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  // The lighting colours the sky and the fog to suit the time of day.
-  scene.fog = new THREE.Fog(SKY, 600, 2600);
+  const camera = new THREE.PerspectiveCamera(50, 1, 1, 7000);
 
-  const camera = new THREE.PerspectiveCamera(50, 1, 1, 5000);
-
+  /** Real time, for what moves by itself whatever the speed of the game: clouds, ripples, leaves in the wind. */
+  const seconds = { value: 0 };
   const lighting = createLighting(scene);
+  scene.add(createSky(lighting.now, seconds).object);
+
+  const fields = createGroundFields(state.terrain);
+  const zones = createZonesLayer(fields);
+  const trails = createTrailsLayer(fields);
 
   // The shape of the land does not change in this milestone, so it is built once.
-  const terrainMesh = buildTerrainMesh(state.terrain);
-  scene.add(terrainMesh);
-  scene.add(buildWaterMesh(state.terrain));
+  const groundLook = createGroundLook(state.terrain, fields);
+  const land = buildLand(state.terrain, groundLook);
+  scene.add(land.object);
+  scene.add(buildWaterMesh(state.terrain, groundLook, lighting.now, seconds));
 
-  const zones = createZonesLayer(terrainMesh.geometry, state.terrain);
-  scene.add(zones.object);
-  const trails = createTrailsLayer(terrainMesh.geometry, state.terrain);
-  scene.add(trails.object);
+  const grass = createGrass(groundLook, seconds);
+  scene.add(grass.object);
+  scene.add(scatterStones(state.terrain));
+
   const brushCursor = createBrushCursorLayer();
   scene.add(brushCursor.object);
   const pointerRay = new THREE.Raycaster();
   const pointerOnScreen = new THREE.Vector2();
 
-  const plants = createPlantsLayer();
+  const plants = createPlantsLayer(state.terrain, land, fields, seconds);
   scene.add(plants.object);
-  const buildings = createBuildingsLayer();
+  const buildings = createBuildingsLayer(lighting.now, seconds);
   scene.add(buildings.object);
   const villagers = createVillagersLayer();
   scene.add(villagers.object);
@@ -87,15 +99,19 @@ export function createRenderer(canvas: HTMLCanvasElement, state: WorldState): Re
 
   return {
     draw(current, view, stepProgress = 0) {
-      lighting.sync(current.clock);
-      plants.sync(current, stepProgress);
+      seconds.value = performance.now() / 1000;
+      camera.position.set(view.eye.x, view.eye.height, view.eye.y);
+      camera.lookAt(view.target.x, view.target.height, view.target.y);
+      camera.updateMatrixWorld();
+      lighting.sync(current.clock, view);
+      plants.sync(current, stepProgress, camera);
+      grass.sync(view);
       zones.sync(current);
       trails.sync(current);
       brushCursor.update(current.terrain, view.eye);
       buildings.sync(current);
       villagers.sync(current, stepProgress);
-      camera.position.set(view.eye.x, view.eye.height, view.eye.y);
-      camera.lookAt(view.target.x, view.target.height, view.target.y);
+      fields.update(webgl);
       webgl.render(scene, camera);
     },
     resize,

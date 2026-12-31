@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainHeightAt } from '../simulation';
 import type { Resource, WorldState } from '../simulation';
+import { InstancedShape } from './instancedShape';
+import { variation } from './random';
+import { createVillagerMaterial, loadShapes, toolShape, villagerFigure } from './villagerShapes';
 
 /**
- * Villagers as placeholder figures, drawn with instancing: one draw call,
- * however many Villagers there are.
+ * Villagers as small figures, drawn with instancing: one draw call, however
+ * many Villagers there are, and one for each kind of thing they hold.
  *
  * The Simulation moves Villagers once per step, which is less often than the
  * screen is drawn. To look smooth, each figure is drawn on its way from where
@@ -22,56 +24,47 @@ export interface VillagersLayer {
   sync(state: WorldState, stepProgress: number): void;
 }
 
-const BODY_RADIUS = 0.32;
-const BODY_HEIGHT = 1.7;
-const TUNIC = new THREE.Color(0xf2e3c2);
+/** The clothes are dyed with plants, in muted colours. None is close to the red of the starving. */
+const TUNICS = [0xe6d7b4, 0xb9a27a, 0x8fa07a, 0x7f95a6, 0xc9b26a, 0xa9917f].map((color) => new THREE.Color(color));
 /** A starving Villager is drawn in this colour, to stand out from the others. */
-const STARVING = new THREE.Color(0xc23b22);
+const STARVING = new THREE.Color(0xd42a14);
 
-/** What a Villager carries is held in front of its chest: Wood as a log, Berries as a round basketful. */
-const loadGeometries: Record<Resource, () => THREE.BufferGeometry> = {
-  wood: () => new THREE.CylinderGeometry(0.15, 0.15, 1.3, 6).rotateZ(Math.PI / 2),
-  berries: () => new THREE.IcosahedronGeometry(0.3, 1).scale(1, 0.8, 1),
-};
-const loadColors: Record<Resource, number> = { wood: 0x7a4a24, berries: 0xd01f5a };
-const resources = Object.keys(loadColors) as readonly Resource[];
+const resources = Object.keys(loadShapes) as readonly Resource[];
+
+/** How far the legs swing to either side while walking, in radians, and how far one swing takes, in metres. */
+const LONGEST_STRIDE = 0.6;
+const METRES_PER_SWING = 0.75;
+/** A Villager that moves less than this in a step, in metres, is standing. */
+const STANDING = 0.01;
+/** How much of the way to its new direction a Villager turns in a second: 1 - 1/e of it, this many times. */
+const TURNS_PER_SECOND = 9;
 
 /** An axe or a hammer in the hand of a Villager at work swings once in this many steps. */
 const STEPS_PER_SWING = 9;
-const SHOULDER_HEIGHT = 1.25;
+const HAND = { x: 0.36, y: 1.2, z: 0.25 };
 /** Somebody picking Berries bends over the bush once in this many steps, at most this far, in radians. */
 const STEPS_PER_BEND = 16;
 const DEEPEST_BEND = 0.7;
 
 export function createVillagersLayer(): VillagersLayer {
   const object = new THREE.Group();
-  const geometry = new THREE.CapsuleGeometry(BODY_RADIUS, BODY_HEIGHT - 2 * BODY_RADIUS, 3, 8).translate(0, BODY_HEIGHT / 2, 0);
-  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, flatShading: true });
-  const loadLooks = resources.map((resource) => ({
-    resource,
-    geometry: loadGeometries[resource]().translate(0, 1.15, BODY_RADIUS + 0.12),
-    material: new THREE.MeshStandardMaterial({ color: loadColors[resource], roughness: 1, metalness: 0, flatShading: true }),
-  }));
-  // The tool points up from the hand, which is at the origin, with its head at the far end.
-  const toolGeometry = mergeGeometries([
-    new THREE.BoxGeometry(0.09, 1.1, 0.09).translate(0, 0.55, 0),
-    new THREE.BoxGeometry(0.14, 0.26, 0.5).translate(0, 1.05, 0.12),
-  ]);
-  const toolMaterial = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 1, metalness: 0, flatShading: true });
+  const material = createVillagerMaterial();
+  const hold = { numbers: ['stride'] };
+  const figures = new InstancedShape(object, villagerFigure(), material, hold);
+  const loads = resources.map((resource) => ({ resource, shape: new InstancedShape(object, loadShapes[resource](), material, hold) }));
+  const tools = new InstancedShape(object, toolShape(), material, hold);
   const matrix = new THREE.Matrix4();
-  const toolMatrix = new THREE.Matrix4();
-
-  let mesh: THREE.InstancedMesh | null = null;
-  /** What Villagers have in their hands, one mesh per Resource. */
-  let loads: { readonly resource: Resource; readonly mesh: THREE.InstancedMesh }[] = [];
-  let tools: THREE.InstancedMesh | null = null;
-  let capacity = 0;
+  const partMatrix = new THREE.Matrix4();
 
   // Where each Villager was at the step drawn before (`from`) and at the step drawn now (`to`), as x, y pairs.
   let from = new Float64Array(0);
   let to = new Float64Array(0);
   let known = 0;
   let stepDrawn = -1;
+  /** Which way each Villager looks, as the angle from +z towards +x, and how far it has walked, in metres. */
+  let facing = new Float32Array(0);
+  let walked = new Float32Array(0);
+  let lastDrawn = performance.now();
 
   /** Take note of the Villagers' new positions after the world has advanced. */
   function remember(state: WorldState): void {
@@ -84,6 +77,12 @@ export function createVillagersLayer(): VillagersLayer {
       grownTo.set(to);
       from = grownFrom;
       to = grownTo;
+      const grownFacing = new Float32Array(room / 2 + 1);
+      const grownWalked = new Float32Array(room / 2 + 1);
+      grownFacing.set(facing);
+      grownWalked.set(walked);
+      facing = grownFacing;
+      walked = grownWalked;
     }
     // After several steps in one frame, only the last of them is left to show:
     // start from where the Villager would have been one step ago on a straight line.
@@ -96,11 +95,13 @@ export function createVillagersLayer(): VillagersLayer {
         from[index * 2 + 1] = y - (y - to[index * 2 + 1]) / steps;
       } else {
         // A Villager seen for the first time has no earlier position.
+        facing[index] = variation(villagers[index].id, 2) * Math.PI * 2;
         from[index * 2] = x;
         from[index * 2 + 1] = y;
       }
       to[index * 2] = x;
       to[index * 2 + 1] = y;
+      walked[index] += Math.hypot(x - from[index * 2], y - from[index * 2 + 1]) * steps;
     }
     known = villagers.length;
     stepDrawn = state.step;
@@ -112,59 +113,49 @@ export function createVillagersLayer(): VillagersLayer {
       const { terrain, villagers } = state;
       if (state.step !== stepDrawn || villagers.length !== known) remember(state);
 
-      if (!mesh || !tools || villagers.length > capacity) {
-        for (const old of [mesh, tools, ...loads.map((load) => load.mesh)]) {
-          if (!old) continue;
-          object.remove(old);
-          old.dispose();
-        }
-        capacity = Math.max(16, Math.ceil(villagers.length * 1.25));
-        mesh = new THREE.InstancedMesh(geometry, material, capacity);
-        loads = loadLooks.map((look) => ({
-          resource: look.resource,
-          mesh: new THREE.InstancedMesh(look.geometry, look.material, capacity),
-        }));
-        tools = new THREE.InstancedMesh(toolGeometry, toolMaterial, capacity);
-        // Villagers walk all over the map, so the shape's own bounds say nothing useful.
-        mesh.frustumCulled = false;
-        tools.frustumCulled = false;
-        object.add(mesh, tools);
-        for (const load of loads) {
-          load.mesh.frustumCulled = false;
-          object.add(load.mesh);
-        }
-      }
+      const now = performance.now();
+      const turned = 1 - Math.exp((-TURNS_PER_SECOND * Math.min(now - lastDrawn, 200)) / 1000);
+      lastDrawn = now;
 
       const progress = Math.min(Math.max(stepProgress, 0), 1);
-      for (const load of loads) load.mesh.count = 0;
+      const figureMesh = figures.drawn(villagers.length);
+      const strides = figures.numbers('stride');
+      const toolMesh = tools.drawn(villagers.filter(({ gathering, isBuilding }) => gathering === 'wood' || isBuilding).length);
+      const loadMeshes = loads.map(({ resource, shape }) => ({
+        resource,
+        mesh: shape.drawn(villagers.filter(({ carrying }) => carrying === resource).length),
+        count: 0,
+      }));
       let toolCount = 0;
       for (let index = 0; index < villagers.length; index++) {
-        const x = from[index * 2] + (to[index * 2] - from[index * 2]) * progress;
-        const y = from[index * 2 + 1] + (to[index * 2 + 1] - from[index * 2 + 1]) * progress;
-        matrix.makeTranslation(x, terrainHeightAt(terrain, x, y), y);
-        const { carrying, gathering, isBuilding, starving } = villagers[index];
+        const dx = to[index * 2] - from[index * 2];
+        const dy = to[index * 2 + 1] - from[index * 2 + 1];
+        const x = from[index * 2] + dx * progress;
+        const y = from[index * 2 + 1] + dy * progress;
+        const pace = Math.hypot(dx, dy);
+        if (pace > STANDING) {
+          // Turn the short way around.
+          const wanted = Math.atan2(dx, dy) - facing[index];
+          facing[index] += Math.atan2(Math.sin(wanted), Math.cos(wanted)) * turned;
+        }
+        matrix.makeRotationY(facing[index]).setPosition(x, terrainHeightAt(terrain, x, y), y);
+        const { id, carrying, gathering, isBuilding, starving } = villagers[index];
         if (gathering === 'berries') {
           const bend = Math.sin((Math.PI * (state.step + progress + index * 5)) / STEPS_PER_BEND) ** 2;
-          matrix.multiply(toolMatrix.makeRotationX(bend * DEEPEST_BEND));
+          matrix.multiply(partMatrix.makeRotationX(bend * DEEPEST_BEND));
         }
-        mesh.setMatrixAt(index, matrix);
-        mesh.setColorAt(index, starving ? STARVING : TUNIC);
+        figureMesh.setMatrixAt(index, matrix);
+        figureMesh.setColorAt(index, starving ? STARVING : TUNICS[Math.floor(variation(id, 1) * TUNICS.length)]);
+        const isWalking = pace > STANDING;
+        const distance = walked[index] - pace * (1 - progress);
+        strides.setX(index, isWalking ? Math.sin((distance / METRES_PER_SWING) * Math.PI) * LONGEST_STRIDE : 0);
         if (gathering === 'wood' || isBuilding) {
           // Not everybody swings in time.
-          toolMatrix.makeRotationX(swingAngle(state.step + progress + index * 4)).setPosition(BODY_RADIUS, SHOULDER_HEIGHT, 0.2);
-          tools.setMatrixAt(toolCount, toolMatrix.premultiply(matrix));
-          toolCount += 1;
+          partMatrix.makeRotationX(swingAngle(state.step + progress + index * 4)).setPosition(HAND.x, HAND.y, HAND.z);
+          toolMesh.setMatrixAt(toolCount++, partMatrix.premultiply(matrix));
         }
-        if (!carrying) continue;
-        const load = loads.find(({ resource }) => resource === carrying)!.mesh;
-        load.setMatrixAt(load.count, matrix);
-        load.count += 1;
-      }
-      mesh.count = villagers.length;
-      tools.count = toolCount;
-      for (const { instanceMatrix, instanceColor } of [mesh, tools, ...loads.map((load) => load.mesh)]) {
-        instanceMatrix.needsUpdate = true;
-        if (instanceColor) instanceColor.needsUpdate = true;
+        const load = loadMeshes.find(({ resource }) => resource === carrying);
+        if (load) load.mesh.setMatrixAt(load.count++, matrix);
       }
     },
   };

@@ -136,7 +136,10 @@ Possible later additions, not planned yet: grain, flour, and bread; tools made o
 - Simulation separate from rendering, in fixed steps, with seeded randomness (ADR 0002).
 - Desktop browsers only, mouse and keyboard. Game text in Italian and English from the start.
 - Saves in the Player's browser (autosave plus manual saves), together with survival records. No accounts, no server (ADR 0004).
-- Look: simple, colourful low-poly. Placeholder shapes first, free CC0 model packs later.
+- Look: painterly and warm, after [gfx/reference_1.png](gfx/reference_1.png): golden light, dark firs among green and golden trees, timber houses under red tiles, hills in the haze. The picture is a direction, not something to match exactly.
+  - Every shape and texture is made by code when the game starts, so there are no model or image files to load.
+  - The land beyond the edges of the map, the small stones, the grass and the smoke are looks only: the Simulation knows nothing about them. Nothing that would look like a game fact, such as a castle or a boat, is drawn unless it is one.
+  - Frame time is measured before and after a change to the look: at 3440x1440 on an Apple M4 a frame takes about 3 to 8 ms.
 
 ## Milestones
 
