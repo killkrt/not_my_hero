@@ -4,7 +4,7 @@ import { createGroundTint } from './groundTint';
 
 /**
  * Trails as a tint of trodden earth on the ground, stronger where the ground
- * is more worn, from a faint track to a bare path.
+ * is more worn, from a faint one to bare ground.
  */
 export interface TrailsLayer {
   readonly object: THREE.Object3D;
