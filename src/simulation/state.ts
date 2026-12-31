@@ -116,7 +116,7 @@ export interface Building extends Position {
   readonly depth: number;
   /** Units of each Resource the Building holds. */
   readonly resources: ResourceCounts;
-  /** Units of Wood it takes to build. The first woodcutter's hut takes less, down to none, when the Camp has not enough. */
+  /** Units of Wood it takes to build. The first hut of each type takes less, down to none, when the Camp has not enough. */
   readonly woodCost: number;
   /** How much of the building work is done, from 0 to 1. At 1, and only then, the Building is finished. */
   readonly progress: number;
@@ -152,7 +152,7 @@ export interface Villager extends Position {
   readonly home: number | null;
   /**
    * The id of the hut the Villager has its Job in, or null when it has none: it is a Laborer then. The type of
-   * the hut says what the Job is.
+   * the hut says what the Job is. It changes as the needs of the People do.
    */
   readonly job: number | null;
   /** What the Villager has in its hands: one unit of a Resource, or null when they are empty. */

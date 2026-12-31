@@ -1,9 +1,8 @@
 import type { Hut, HutType } from './construction';
-import type { BuildingsSettings } from './settings';
 import type { Villager } from './state';
 import type { MutableVillager } from './villagers';
 
-/** The Jobs of a People: which places the finished huts offer, and who has them. */
+/** The Jobs of a People: which places the finished huts offer, and who has them. `WorkChoice` decides who takes which. */
 export class Jobs {
   /** The finished huts, the oldest first. */
   readonly huts: Hut[] = [];
@@ -11,38 +10,25 @@ export class Jobs {
   /** How many Job places are taken, by hut id. */
   private readonly taken = new Map<number, number>();
   /** How many Villagers have their Job in a hut of each type. */
-  private readonly workers = new Map<HutType, number>();
+  private readonly workers: Record<HutType, number> = { woodcuttersHut: 0, gatherersHut: 0 };
 
-  constructor(
-    private readonly settings: BuildingsSettings,
-    private readonly villagers: readonly MutableVillager[],
-  ) {}
+  constructor(private readonly villagers: readonly Villager[]) {}
 
-  /** A hut is finished: Laborers take its Job places, the nearest Laborer first. Whoever takes one keeps it. */
+  /** A hut is finished: it offers its Job places from now on. */
   open(hut: Hut): void {
     this.huts.push(hut);
     this.hutsById.set(hut.id, hut);
-    const { type } = hut;
-    let taken = 0;
-    while (taken < hut.jobPlaces && this.hasTakers(type)) {
-      const laborer = this.nearestLaborer(hut);
-      if (!laborer) break;
-      laborer.job = hut.id;
-      taken += 1;
-      this.workers.set(type, (this.workers.get(type) ?? 0) + 1);
-    }
-    this.taken.set(hut.id, taken);
   }
 
-  /** Whether somebody would take one more Job in a hut of this type: only a share of the Villagers does. */
-  hasTakers(type: HutType): boolean {
-    // Shares such as 0.3 are not exact: do not let 2.9999999 workers count as 2.
-    const most = Math.floor(this.villagers.length * this.settings[type].workerShare + 1e-6);
-    return (this.workers.get(type) ?? 0) < most;
+  /** How many Villagers have their Job in a hut of a type, or none at all for `laborer`. */
+  countIn(work: HutType | 'laborer'): number {
+    if (work !== 'laborer') return this.workers[work];
+    return this.villagers.length - this.workers.woodcuttersHut - this.workers.gatherersHut;
   }
 
-  hasFreePlace(type: HutType): boolean {
-    return this.huts.some((hut) => hut.type === type && (this.taken.get(hut.id) ?? 0) < hut.jobPlaces);
+  /** The oldest hut of a type with a free Job place, or null when they are all taken. */
+  hutWithFreePlace(type: HutType): Hut | null {
+    return this.huts.find((hut) => hut.type === type && this.takenIn(hut) < hut.jobPlaces) ?? null;
   }
 
   /** The hut a Villager has its Job in, or null for a Laborer. */
@@ -50,18 +36,20 @@ export class Jobs {
     return villager.job === null ? null : (this.hutsById.get(villager.job) ?? null);
   }
 
-  private nearestLaborer(hut: Hut): MutableVillager | null {
-    let nearest: MutableVillager | null = null;
-    let nearestSquared = Infinity;
-    for (const villager of this.villagers) {
-      if (villager.job !== null) continue;
-      const dx = villager.x - hut.x;
-      const dy = villager.y - hut.y;
-      const squared = dx * dx + dy * dy;
-      if (squared >= nearestSquared) continue;
-      nearest = villager;
-      nearestSquared = squared;
-    }
-    return nearest;
+  /** Give a Villager a free Job place in a hut, or with null make a Laborer of it. It leaves the Job it had. */
+  assign(villager: MutableVillager, hut: Hut | null): void {
+    const before = this.hutOf(villager);
+    if (before) this.change(before, -1);
+    if (hut) this.change(hut, 1);
+    villager.job = hut ? hut.id : null;
+  }
+
+  private change(hut: Hut, by: number): void {
+    this.taken.set(hut.id, this.takenIn(hut) + by);
+    this.workers[hut.type] += by;
+  }
+
+  private takenIn(hut: Hut): number {
+    return this.taken.get(hut.id) ?? 0;
   }
 }

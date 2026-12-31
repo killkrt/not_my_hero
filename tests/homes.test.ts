@@ -213,7 +213,7 @@ describe('a Building Site', () => {
       needs: noNeeds,
       camp: { startingWood: 4 },
       villagers: { startingCount: 4 },
-      buildings: { home: { woodCost: 6, workSeconds: 10 }, woodcuttersHut: { woodCost: 0, workSeconds: 5, workerShare: 0.5 } },
+      buildings: { home: { woodCost: 6, workSeconds: 10 }, woodcuttersHut: { woodCost: 0, workSeconds: 5 } },
     });
     const { state } = world;
     const camp = campOf(state);

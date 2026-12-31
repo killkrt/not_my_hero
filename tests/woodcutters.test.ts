@@ -106,12 +106,12 @@ describe("the spot of a woodcutter's hut", () => {
 });
 
 describe('the Jobs of a hut', () => {
-  it('are taken by Villagers without one as soon as it is finished, and kept', () => {
+  it('are taken by Villagers without one as soon as it is finished, and kept for a Day', () => {
     const world = createWorld(5, {
       map: smallMap,
       clock: { dayLengthSeconds: 120, nightLengthSeconds: 40 },
       shortages: { woodWanted: 100 },
-      buildings: { woodcuttersHut: { woodCost: 2, workSeconds: 10, jobPlaces: 3, workerShare: 0.3 } },
+      buildings: { woodcuttersHut: { woodCost: 2, workSeconds: 10, jobPlaces: 3 } },
     });
     const { state } = world;
     paint(world, 'foraging', 60);
@@ -123,28 +123,10 @@ describe('the Jobs of a hut', () => {
     const workers = workersOf(state, hutsOf(state)[0]);
     expect(workers.length).toBe(3);
 
-    for (let step = 0; step < 1200 * 3; step++) {
+    for (let step = 0; step < 1200; step++) {
       world.advance();
       expect(workersOf(state, hutsOf(state)[0])).toEqual(workers);
     }
-  });
-
-  it('never leave the People without Laborers, however many huts it wants', () => {
-    const world = createWorld(5, {
-      map: smallMap,
-      clock: noNight,
-      camp: { startingWood: 100 },
-      shortages: { woodWanted: 10_000, berriesWantedPerVillager: 0 },
-      buildings: { woodcuttersHut: { woodCost: 1, workSeconds: 5, jobPlaces: 2, workerShare: 0.6 } },
-    });
-    const { state } = world;
-    paint(world, 'foraging', 60);
-
-    advance(world, 8000);
-
-    // 4 of the 10 Villagers stay Laborers, so there is work for three huts of 2 and no reason for a fourth.
-    expect(state.villagers.filter((villager) => villager.job === null).length).toBe(4);
-    expect(hutsOf(state).length).toBe(3);
   });
 
   it.each([2, 3, 5])('are all taken before another hut is started, and no two rise at once (seed %i)', (seed) => {
@@ -153,7 +135,8 @@ describe('the Jobs of a hut', () => {
       clock: noNight,
       villagers: { startingCount: 20 },
       shortages: { woodWanted: 10_000 },
-      buildings: { woodcuttersHut: { woodCost: 3, workSeconds: 20, jobPlaces: 2, workerShare: 0.6 } },
+      buildings: { woodcuttersHut: { woodCost: 3, workSeconds: 20, jobPlaces: 2 } },
+      construction: { daysBetweenHuts: 0 },
     });
     const { state } = world;
     paint(world, 'foraging', 60);
@@ -185,7 +168,8 @@ describe('a woodcutter', () => {
       clock: noNight,
       needs: noNeeds,
       shortages: { woodWanted: 100 },
-      buildings: { woodcuttersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 1, workRadius: 30, gatherSeconds: 5, workerShare: 0.1 } },
+      buildings: { woodcuttersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 1, workRadius: 30, gatherSeconds: 5 } },
+      construction: { daysBetweenHuts: 100 },
     });
     const { state } = world;
     paint(world, 'foraging', 60);
@@ -243,6 +227,7 @@ describe('the Wood in a hut', () => {
       camp: { startingWood: 0 },
       shortages: { woodWanted: 100 },
       buildings: { woodcuttersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 2 } },
+      construction: { daysBetweenHuts: 100 },
     });
     const { state } = world;
     const camp = campOf(state);
@@ -260,8 +245,10 @@ describe('the Wood in a hut', () => {
 
       let delivered = 0;
       state.villagers.forEach((villager, index) => {
-        if (villager.job !== null || villager.carrying === carriedBefore[index]) return;
-        expect(villager.activity).toBe('haul');
+        // What the woodcutters bring to the hut is their work, not hauling.
+        if (villager.activity !== 'haul' || villager.carrying === carriedBefore[index]) return;
+        // Only Laborers set off with something. One that has found a Job on the way still delivers it.
+        if (villager.carrying) expect(villager.job).toBeNull();
         expect(distanceTo(villager.carrying ? hut : camp, villager)).toBeLessThan(4);
         if (!villager.carrying) delivered += 1;
       });
@@ -371,7 +358,7 @@ describe("the first woodcutter's hut", () => {
       clock: noNight,
       needs: noNeeds,
       camp: { startingWood: 0, startingBerries: 400 },
-      buildings: { woodcuttersHut: { workSeconds: 5, gatherSeconds: 200, jobPlaces: 1, workerShare: 0.5 } },
+      buildings: { woodcuttersHut: { workSeconds: 5, gatherSeconds: 200, jobPlaces: 1 } },
     });
     const { state } = world;
     paint(world, 'foraging', 60);
@@ -630,7 +617,7 @@ describe('Villagers with a Job', () => {
         camp: { startingBerries: 0 },
         needs: { startingLevelMax: 0, hungerPerSecond, tirednessPerSecond: 0, starvingSpeedFactor: 0.5 },
         shortages: { woodWanted: 100 },
-        buildings: { woodcuttersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 1, gatherSeconds: 10, workerShare: 0.1 } },
+        buildings: { woodcuttersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 1, gatherSeconds: 10 } },
       });
       const { state } = world;
       paint(world, 'foraging', 60);

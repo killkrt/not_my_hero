@@ -30,7 +30,7 @@ describe("where a gatherer's hut is started", () => {
     const [hut] = hutsOf(state);
     expect(zoneTypeAt(state, hut.x, hut.y)).toBe('foraging');
     expect(hut.woodCost).toBe(8);
-    expect(hut.jobPlaces).toBe(2);
+    expect(hut.jobPlaces).toBe(4);
     expect(hut.room).toBe(0);
   });
 
@@ -82,8 +82,9 @@ describe('a gatherer', () => {
       needs: noNeeds,
       camp: { startingBerries: 0 },
       buildings: {
-        gatherersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 1, workRadius, gatherSeconds: 5, workerShare: 0.1 },
+        gatherersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 1, workRadius, gatherSeconds: 5 },
       },
+      construction: { daysBetweenHuts: 100 },
       plants: { berriesPerBush: 3, bushRefillSeconds: 100_000 },
     });
     const { state } = world;
@@ -144,7 +145,7 @@ describe('a gatherer', () => {
       clock: noNight,
       needs: noNeeds,
       camp: { startingBerries: 0 },
-      buildings: { gatherersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 4, workerShare: 0.4 } },
+      buildings: { gatherersHut: { woodCost: 0, workSeconds: 5, jobPlaces: 4 } },
       plants: { berriesPerBush: 6, bushRefillSeconds: 100_000 },
     });
     const { state } = world;
@@ -238,7 +239,7 @@ describe('berry bushes that stand behind the water', () => {
       clock: noNight,
       needs: noNeeds,
       camp: { startingBerries: 0 },
-      buildings: { gatherersHut: { woodCost: 0, workSeconds: 5, workRadius, gatherSeconds: 1, workerShare: 0.2, site: { nearCamp: 0 } } },
+      buildings: { gatherersHut: { woodCost: 0, workSeconds: 5, workRadius, gatherSeconds: 1, site: { nearCamp: 0 } } },
       plants: { berriesPerBush: 1, bushRefillSeconds: 100_000 },
     });
     const { state } = world;
@@ -269,7 +270,8 @@ describe("the Job places of a gatherer's hut", () => {
       villagers: { startingCount: 20 },
       camp: { startingWood: 60 },
       shortages: { woodWanted: 0, berriesWantedPerVillager: 1000 },
-      buildings: { gatherersHut: { woodCost: 3, workSeconds: 20, jobPlaces: 2, workerShare: 0.3 } },
+      buildings: { gatherersHut: { woodCost: 3, workSeconds: 20, jobPlaces: 2 } },
+      construction: { daysBetweenHuts: 0 },
     });
     const { state } = world;
     paint(world, 'foraging', 70);
@@ -284,7 +286,7 @@ describe("the Job places of a gatherer's hut", () => {
       expect(couldStart).toBe(true);
       started += 1;
     }
-    expect(started).toBe(3);
+    expect(started).toBeGreaterThan(2);
   });
 });
 
@@ -320,13 +322,29 @@ describe('a People short of both Wood and food', () => {
     expect(run(30, 36, 40).started).toBe('woodcuttersHut');
   });
 
+  it('answers its hunger first when both are missing, however much Wood the Homes want', () => {
+    const world = createWorld(5, {
+      map: smallMap,
+      clock: noNight,
+      needs: { startingLevelMax: 1 },
+      camp: { startingWood: 0, startingBerries: 0 },
+    });
+    const { state } = world;
+    paint(world, 'housing', 25, 0, 25);
+    advanceUntil(world, 100, () => allOf(state, 'home').length === 3);
+    paint(world, 'foraging', 60, 0, -30);
+    advanceUntil(world, 100, () => hutTypesOf(state).length > 0);
+    expect(hutTypesOf(state)).toEqual(['gatherersHut']);
+  });
+
   it('has both huts in the end also when the Camp has not Wood enough for both, or none at all', () => {
     // Food is the more urgent shortage, so the gatherer's hut may take the last Wood.
     expect(run(15, 0, 20).started).toBe('gatherersHut');
     expect(run(8, 0, 20).started).toBe('gatherersHut');
     // Also when so little Wood is wanted that there is no shortage at first.
     expect(run(8, 0, 5).started).toBe('gatherersHut');
-    expect(run(0, 0, 0).finished).toBe('woodcuttersHut');
+    // Both are free when there is no Wood at all.
+    expect(run(0, 0, 20).finished).toBe('woodcuttersHut');
   });
 
   it.each([2, 5, 7, 19])('is fed by a Foraging Zone with bushes but no trees, on the Wood the Homes have left (seed %i)', (seed) => {
@@ -347,6 +365,85 @@ describe('a People short of both Wood and food', () => {
   });
 });
 
+describe("the first gatherer's hut", () => {
+  /** As if the Foraging Zone had bushes and no tree at all: no spot has as many trees as that. */
+  const noTrees = { plantsNeeded: 100_000 } as const;
+
+  it('is built without Wood when Wood is lacking, and is the only free one', () => {
+    const world = createWorld(5, {
+      map: smallMap,
+      clock: noNight,
+      needs: noNeeds,
+      camp: { startingWood: 0, startingBerries: 0 },
+      shortages: { berriesWantedPerVillager: 1000 },
+      buildings: { woodcuttersHut: noTrees },
+    });
+    const { state } = world;
+    paint(world, 'foraging', 60);
+    advanceUntil(world, 100, () => hutsOf(state).length > 0);
+    const startedAt = state.step;
+    advanceUntil(world, 3000, () => finishedHutsOf(state).length > 0);
+    expect(hutsOf(state)[0].woodCost).toBe(0);
+    // It still takes the building time: 60 s of work, at most three builders at once.
+    expect(state.step - startedAt).toBeGreaterThanOrEqual(200);
+
+    // Food stays short, so a second one is started. No Wood ever comes, and it waits for it.
+    advanceUntil(world, 6000, () => hutsOf(state).length === 2);
+    advance(world, 6000);
+    expect(hutsOf(state)[1].woodCost).toBe(8);
+    expect(hutsOf(state)[1].progress).toBe(0);
+  });
+
+  it('leaves the Wood of the Camp alone when there is too little of it', () => {
+    const world = createWorld(5, {
+      map: smallMap,
+      clock: noNight,
+      needs: noNeeds,
+      camp: { startingWood: 5, startingBerries: 0 },
+      buildings: { woodcuttersHut: noTrees },
+    });
+    const { state } = world;
+    paint(world, 'foraging', 60);
+    advanceUntil(world, 3000, () => finishedHutsOf(state).length > 0);
+    expect(hutsOf(state)[0].woodCost).toBe(0);
+    expect(campOf(state).resources.wood).toBe(5);
+  });
+
+  it('costs its Wood when the Camp has enough', () => {
+    const world = createWorld(5, {
+      map: smallMap,
+      clock: noNight,
+      needs: noNeeds,
+      camp: { startingWood: 8, startingBerries: 0 },
+      buildings: { woodcuttersHut: noTrees },
+    });
+    const { state } = world;
+    paint(world, 'foraging', 60);
+    advanceUntil(world, 6000, () => finishedHutsOf(state).length > 0);
+    expect(hutsOf(state)[0].woodCost).toBe(8);
+    expect(campOf(state).resources.wood).toBe(0);
+  });
+
+  it.each([2, 3, 5, 8])('ends the starving where there are bushes but no trees, and no Wood at all (seed %i)', (seed) => {
+    const world = createWorld(seed, {
+      camp: { startingWood: 0, startingBerries: 0 },
+      buildings: { woodcuttersHut: noTrees },
+    });
+    const { state } = world;
+    advanceUntil(world, 2400 * 4, () => state.villagers.every((villager) => villager.starving));
+    paint(world, 'foraging', 90);
+    advanceUntil(world, 2400 * 15, () => state.villagers.every((villager) => !villager.starving));
+    advance(world, 2400 * 2);
+
+    // One hut is all this People will ever have, and nobody starves any more.
+    for (let step = 0; step < 2400 * 5; step++) {
+      world.advance();
+      if (state.villagers.some((villager) => villager.starving)) throw new Error(`somebody starves at step ${step}`);
+    }
+    expect(finishedHutsOf(state).length).toBe(1);
+  });
+});
+
 describe('the Berries in a hut', () => {
   it('are carried to the Camp by Laborers, one unit at a time', () => {
     const world = createWorld(5, {
@@ -354,7 +451,8 @@ describe('the Berries in a hut', () => {
       clock: noNight,
       needs: noNeeds,
       camp: { startingBerries: 0 },
-      buildings: { gatherersHut: { woodCost: 0, workSeconds: 5, workerShare: 0.2 } },
+      buildings: { gatherersHut: { woodCost: 0, workSeconds: 5 } },
+      construction: { daysBetweenHuts: 100 },
     });
     const { state } = world;
     const camp = campOf(state);
@@ -370,9 +468,10 @@ describe('the Berries in a hut', () => {
 
       let delivered = 0;
       state.villagers.forEach((villager, index) => {
-        if (villager.job !== null || villager.carrying === carriedBefore[index]) return;
-        if (villager.carrying !== 'berries' && carriedBefore[index] !== 'berries') return;
-        expect(villager.activity).toBe('haul');
+        // What the gatherers bring to the hut is their work, not hauling.
+        if (villager.activity !== 'haul' || villager.carrying === carriedBefore[index]) return;
+        // Only Laborers set off with something. One that has found a Job on the way still delivers it.
+        if (villager.carrying) expect(villager.job).toBeNull();
         expect(distanceTo(villager.carrying ? hut : camp, villager)).toBeLessThan(4);
         if (!villager.carrying) delivered += 1;
       });
@@ -386,7 +485,7 @@ describe('the Berries in a hut', () => {
 
 describe('Laborers with both Wood and Berries to carry to the Camp', () => {
   it('take first what the People is shortest of', () => {
-    const quick = { woodCost: 0, workSeconds: 5, jobPlaces: 4, workerShare: 0.4, gatherSeconds: 1 };
+    const quick = { woodCost: 0, workSeconds: 5, jobPlaces: 4, gatherSeconds: 1 };
     const world = createWorld(5, {
       map: smallMap,
       clock: noNight,
@@ -396,6 +495,8 @@ describe('Laborers with both Wood and Berries to carry to the Camp', () => {
       shortages: { woodWanted: 1000, berriesWantedPerVillager: 100 },
       buildings: { woodcuttersHut: quick, gatherersHut: { ...quick, gatherSeconds: 30 } },
       plants: { berriesPerBush: 100 },
+      // Nobody leaves its hut to help them.
+      jobs: { daysInSameWork: 100 },
     });
     const { state } = world;
     const camp = campOf(state);
@@ -426,7 +527,7 @@ describe('a People short of food', () => {
     }
 
     expect(finishedHutsOf(state).length).toBeGreaterThanOrEqual(1);
-    expect(workersOf(state, finishedHutsOf(state)[0]).length).toBe(2);
+    expect(workersOf(state, finishedHutsOf(state)[0]).length).toBeGreaterThan(0);
     // Everybody eats from the Camp meanwhile, and still there is more and more of it.
     expect(berriesAtTheEndOfDay[7]).toBeGreaterThan(berriesAtTheEndOfDay[3]);
   });

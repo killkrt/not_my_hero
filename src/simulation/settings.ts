@@ -192,7 +192,7 @@ export interface BuildingSettings {
   readonly workSeconds: number;
   /** How many Villagers can live there. 0 for a Building that is not a Home. */
   readonly room: number;
-  /** How many Villagers can have their Job there. 0 for a Building that is not a hut. */
+  /** How many Villagers can have their Job there, when they are needed. 0 for a Building that is not a hut. */
   readonly jobPlaces: number;
   /** How much this Building type cares about each quality of a spot. */
   readonly site: SitePreferences;
@@ -200,11 +200,6 @@ export interface BuildingSettings {
 
 /** A hut: a Building where Villagers have a Job, gathering a Resource around it. */
 export interface HutSettings extends BuildingSettings {
-  /**
-   * At most this share of the Villagers, from 0 to 1, has its Job in huts of this type, however many places there are:
-   * the others stay free for other Jobs, and as Laborers. No hut is started when nobody is left to work there.
-   */
-  readonly workerShare: number;
   /** Its workers gather at most this far from its centre, in metres. */
   readonly workRadius: number;
   /** No hut is started where its workers could walk to fewer plants than this within the work radius. */
@@ -242,10 +237,19 @@ export interface PlantSettings {
   readonly bushRefillSeconds: number;
 }
 
-/** How Villagers do their Jobs. */
+/** How Villagers choose their work, in a hut or as a Laborer, and do their Jobs. */
 export interface JobSettings {
   /** How urgent it is for a Villager to do its Job. Below the levels at which it is hungry or tired. */
   readonly workUrge: number;
+  /** How many Days a Villager stays at least with the work it has taken up. Being a Laborer is work too. */
+  readonly daysInSameWork: number;
+  /**
+   * A worker leaves its hut for another hut type that is needed more by at least this, or to carry and build when at
+   * least this share of the Laborers it takes is missing. Needs go from 0, nothing is missing, to 1, everything is.
+   */
+  readonly worthChanging: number;
+  /** The People wants one Laborer for every this many units that wait to be carried, and one for each Building Site ready to be built. */
+  readonly unitsPerLaborer: number;
 }
 
 /** When the People is short of something. A shortage makes the Villagers start a hut that answers it. */
@@ -263,6 +267,11 @@ export interface ConstructionSettings {
    * between one start of a hut and the next, on its own count.
    */
   readonly secondsBetweenStarts: number;
+  /**
+   * Once a hut is finished, no other hut of the same type is started for this many Days: they show whether the shortage
+   * lasts.
+   */
+  readonly daysBetweenHuts: number;
   /** How many spots of a Zone are tried when looking for the best one. */
   readonly spotsTried: number;
   /** Largest difference in height under a Building, in metres. On steeper ground nothing is built. */
@@ -389,7 +398,6 @@ export const defaultSettings: Settings = {
       workSeconds: 60,
       room: 0,
       jobPlaces: 2,
-      workerShare: 0.2,
       workRadius: 30,
       gatherSeconds: 12,
       plantsNeeded: 12,
@@ -397,17 +405,15 @@ export const defaultSettings: Settings = {
       site: { level: 0.5, nearCamp: 2, nearTrails: 0.4, apart: 0.4, nearHarvest: 2 },
     },
     // Closeness to the Camp counts a lot for both huts: Laborers carry one unit at a time, and that limits the village.
-    // Bushes are far sparser than trees: about one within 30 m, against dozens.
-    // Its share of the workers is room for two huts of 2 among 10 Villagers: the
-    // second one only rises when the first does not bring food enough.
+    // Bushes are far sparser than trees: about one within 30 m, against dozens. A People without Wood only ever gets the
+    // free first hut, and with bushes far from the Camp it takes four gatherers to feed ten Villagers.
     gatherersHut: {
       width: 5,
       depth: 5,
       woodCost: 8,
       workSeconds: 60,
       room: 0,
-      jobPlaces: 2,
-      workerShare: 0.4,
+      jobPlaces: 4,
       workRadius: 50,
       gatherSeconds: 6,
       plantsNeeded: 3,
@@ -417,6 +423,7 @@ export const defaultSettings: Settings = {
   },
   construction: {
     secondsBetweenStarts: 2,
+    daysBetweenHuts: 1,
     spotsTried: 200,
     maxHeightDifference: 2.5,
     levelSlope: 0.05,
@@ -435,6 +442,10 @@ export const defaultSettings: Settings = {
   },
   jobs: {
     workUrge: 0.3,
+    daysInSameWork: 1,
+    worthChanging: 0.5,
+    // About what one Laborer carries in a Day over 60 m.
+    unitsPerLaborer: 3,
   },
   plants: {
     // Four Days.

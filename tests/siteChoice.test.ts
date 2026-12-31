@@ -103,7 +103,7 @@ describe('the spot Villagers choose for a Building', () => {
 
 describe('the spot of a hut', () => {
   // Many huts with one Job place each, close together because they all want to be near the Camp.
-  const manyHuts = { woodCost: 0, workSeconds: 1, jobPlaces: 1, workerShare: 0.5, plantsNeeded: 0, site: { nearCamp: 1, level: 0 } } as const;
+  const manyHuts = { woodCost: 0, workSeconds: 1, jobPlaces: 1, plantsNeeded: 0, site: { nearCamp: 1, level: 0 } } as const;
 
   it.each([1, 2, 3, 5, 13, 18])(
     'is wholly inside the Foraging Zone, on dry land, clear of every other Building (seed %i)',
@@ -117,7 +117,7 @@ describe('the spot of a hut', () => {
         villagers: { startingCount: 40, walkSpeed: 10 },
         shortages: { woodWanted: 10_000, berriesWantedPerVillager: 10_000 },
         buildings: { woodcuttersHut: manyHuts, gatherersHut: manyHuts },
-        construction: { secondsBetweenStarts: 0.1 },
+        construction: { secondsBetweenStarts: 0.1, daysBetweenHuts: 0 },
       });
       const { state } = world;
       // Several strokes that overlap, so the Zone has an outline of its own.

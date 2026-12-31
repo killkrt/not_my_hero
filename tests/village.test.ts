@@ -109,11 +109,10 @@ describe('a village left alone with one Housing Zone and one Foraging Zone', () 
 
       for (const type of ['woodcuttersHut', 'gatherersHut'] as const) {
         const huts = state.buildings.filter((building) => building.type === type && building.progress === 1);
-        expect(huts.length).toBeGreaterThan(0);
-        for (const hut of huts) {
-          expect(state.villagers.filter((villager) => villager.job === hut.id).length).toBe(hut.jobPlaces);
-          expect(areLinkedByTrail(state, camp, hut)).toBe(true);
-        }
+        // How many work there depends on what is short on that Day, but somebody always does.
+        const staffed = huts.filter((hut) => state.villagers.some((villager) => villager.job === hut.id));
+        expect(staffed.length).toBeGreaterThan(0);
+        for (const hut of staffed) expect(areLinkedByTrail(state, camp, hut)).toBe(true);
       }
 
       expect(camp.resources.wood).toBeGreaterThan(0);
@@ -123,8 +122,8 @@ describe('a village left alone with one Housing Zone and one Foraging Zone', () 
 });
 
 describe('a village left alone for thirty Days', () => {
-  // Seeds 7 and 10 have their woods and bushes far from the Camp.
-  it.each([1, 7, 10])('still feeds everybody, and its Wood has grown (seed %i)', (seed) => {
+  // Seeds 7 and 10 have their woods and bushes far from the Camp; on 4, 13 and 23 the food is the scarcest.
+  it.each([1, 4, 7, 10, 13, 23])('still feeds everybody, and its Wood has grown (seed %i)', (seed) => {
     const world = createWorld(seed);
     const { state } = world;
     const camp = campOf(state);

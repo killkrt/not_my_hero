@@ -101,7 +101,7 @@ export class Haul implements Activity {
 
   /**
    * Another site may have come to need the Wood more since the trip was claimed, and the one it was for may need none:
-   * the first woodcutter's hut becomes free when Wood is lacking. Returns false when no site needs the Wood.
+   * the first hut of a type becomes free when Wood is lacking. Returns false when no site needs the Wood.
    */
   private reconsider(trip: Trip): boolean {
     add(this.toBeBrought, trip.to, -1);

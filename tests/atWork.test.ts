@@ -20,6 +20,8 @@ describe('a Villager whose hands are at work', () => {
       shortages: { woodWanted: 100 },
       // The Villagers often have to wait for a route: whoever waits stands still, but does not gather.
       movement: { searchedCellsPerStep: 1 },
+      // The one that is watched keeps its Job.
+      jobs: { daysInSameWork: 100 },
       buildings: { [type]: { woodCost: 0, workSeconds: 5, gatherSeconds: 5 } },
     });
     const { state } = world;

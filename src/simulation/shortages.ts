@@ -1,6 +1,10 @@
 import type { BuildableType, BuildingSite, Construction, HutType } from './construction';
 import type { ShortageSettings } from './settings';
-import type { Building, Villager } from './state';
+import type { Building, Resource, Villager } from './state';
+
+/** What the workers of each hut type bring. A record, so that the compiler tells when a hut type is missing. */
+export const resourceOf: Readonly<Record<HutType, Resource>> = { woodcuttersHut: 'wood', gatherersHut: 'berries' };
+export const hutTypes = Object.keys(resourceOf) as readonly HutType[];
 
 /**
  * What the People is short of, measured once per step.
@@ -8,30 +12,40 @@ import type { Building, Villager } from './state';
  * Each hut type answers one shortage. To add one, measure it in `advance`.
  */
 export class Shortages {
-  private readonly urgencies: Record<HutType, number> = { woodcuttersHut: 0, gatherersHut: 0 };
+  /** How much there is to spare of what each hut type brings. */
+  private readonly available: Record<HutType, number> = { woodcuttersHut: 0, gatherersHut: 0 };
 
   constructor(
     private readonly settings: ShortageSettings,
     private readonly camp: Building,
     private readonly construction: Construction,
     private readonly villagers: readonly Villager[],
+    private readonly hungryAt: number,
   ) {}
 
   /** Measure the shortages again. */
   advance(): void {
-    this.urgencies.woodcuttersHut = shareMissing(this.woodToSpare(), this.settings.woodWanted);
-    const berriesWanted = this.settings.berriesWantedPerVillager * this.villagers.length;
-    this.urgencies.gatherersHut = shareMissing(this.camp.resources.berries, berriesWanted);
+    // However much Wood the Building Sites want, it is no more urgent than all of it missing. Hungry Villagers, who eat
+    // the next Berries at once, can make food more urgent than that.
+    this.available.woodcuttersHut = Math.max(this.woodToSpare(), 0);
+    let hungry = 0;
+    for (const villager of this.villagers) if (villager.hunger >= this.hungryAt) hungry += 1;
+    this.available.gatherersHut = this.camp.resources.berries - hungry;
   }
 
   /**
-   * How badly the People needs what a hut type brings: 0 when it is not short
-   * of it, up to 1 when all that is wanted is missing, and more when it takes
-   * more than that. The scale is the same for every shortage, so that they can
-   * be compared.
+   * How badly the People needs what a hut type brings: 0 when it is not short of
+   * it, 1 when all that is wanted is missing, and above that only for food while
+   * Villagers are hungry. The scale is the same for every shortage, so that they
+   * can be compared. `onTop` is how many units to count besides those at the Camp.
    */
-  urgencyOf(type: BuildableType): number {
-    return type === 'home' ? 0 : this.urgencies[type];
+  urgencyOf(type: BuildableType, onTop = 0): number {
+    return type === 'home' ? 0 : shareMissing(this.available[type] + onTop, this.wanted(type));
+  }
+
+  private wanted(type: HutType): number {
+    const { woodWanted, berriesWantedPerVillager } = this.settings;
+    return type === 'woodcuttersHut' ? woodWanted : berriesWantedPerVillager * this.villagers.length;
   }
 
   /**
@@ -52,7 +66,7 @@ export class Shortages {
     return best;
   }
 
-  /** The Wood at the Camp, and what Laborers carry from there to a Building Site or the other way round. */
+  /** The Wood at the Camp and in the hands of the Villagers. */
   woodAtHand(): number {
     let wood = this.camp.resources.wood;
     for (const villager of this.villagers) if (villager.carrying === 'wood') wood += 1;
@@ -68,6 +82,6 @@ export class Shortages {
 }
 
 /** How much of what is wanted is missing, as a share of it. */
-function shareMissing(available: number, wanted: number): number {
+export function shareMissing(available: number, wanted: number): number {
   return Math.max(wanted - available, 0) / Math.max(wanted, 1);
 }

@@ -21,6 +21,7 @@ import { SiteChooser } from './siteChoice';
 import { TrailField } from './trails';
 import { Villagers } from './villagers';
 import { Work } from './work';
+import { WorkChoice } from './workChoice';
 import { Woods } from './woods';
 import { createZoneField, NO_ZONE, stampZone, zoneCodes } from './zones';
 
@@ -75,6 +76,8 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
   );
   /** Lets the People start new Buildings. Without a Camp there is no People. */
   let decideWhatToBuild = (): void => {};
+  /** Lets the Villagers change work. */
+  let chooseWork = (): void => {};
   if (camp) {
     buildings.push(camp);
     const siteChooser = new SiteChooser(
@@ -96,21 +99,41 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
       harvests,
       buildings,
       (building) => {
-        if (isHut(building)) jobs.open(building);
+        if (isHut(building)) huts.open(building);
         else homes.open(building);
       },
       (footprint) => villagers.makeWay(footprint),
     );
     const stepsBetweenStarts = Math.round(resolved.construction.secondsBetweenStarts / resolved.stepSeconds);
+    const stepsIn = (days: number) => Math.round((days * resolved.clock.dayLengthSeconds) / resolved.stepSeconds);
     const homes = new Homes(villagers.list, construction, clock.state, stepsBetweenStarts);
-    const shortages = new Shortages(resolved.shortages, camp, construction, villagers.list);
-    const jobs = new Jobs(resolved.buildings, villagers.list);
-    const huts = new Huts(shortages, construction, jobs, clock.state, stepsBetweenStarts);
+    const shortages = new Shortages(resolved.shortages, camp, construction, villagers.list, resolved.needs.hungryAt);
+    const jobs = new Jobs(villagers.list);
+    const workChoice = new WorkChoice(
+      resolved.jobs,
+      stepsIn(resolved.jobs.daysInSameWork),
+      villagers.list,
+      jobs,
+      shortages,
+      construction,
+      camp,
+      clock.state,
+    );
+    const huts = new Huts(
+      shortages,
+      construction,
+      jobs,
+      workChoice,
+      clock.state,
+      stepsBetweenStarts,
+      stepsIn(resolved.construction.daysBetweenHuts),
+    );
     villagers.settle(camp, resolved.camp.clearingRadius, [
       new Eat(resolved.needs, camp, villagers),
       new Rest(resolved.needs, camp, villagers, clock.state, homes),
       new Work(
         resolved.jobs,
+        resolved.construction.deliverUrge,
         resolved.needs,
         resolved.buildings,
         resolved.stepSeconds,
@@ -127,6 +150,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
       huts.advance();
       homes.advance();
     };
+    chooseWork = () => workChoice.advance();
   }
 
   const state: Mutable<WorldState> = {
@@ -152,6 +176,7 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
       bushes.advance();
       decideWhatToBuild();
       villagers.advance();
+      chooseWork();
       trails.advance();
       state.trees = woods.standing;
       state.berryBushes = bushes.current;

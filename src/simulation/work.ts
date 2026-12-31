@@ -15,7 +15,9 @@ interface Progress {
   plant: Plant | null;
   /** How long gathering from that plant still takes at normal pace, in seconds. */
   secondsLeft: number;
-  /** Whether what the Villager has in its hands is for its hut. */
+  /** The hut that what it gathers is for. */
+  hut: Hut;
+  /** Whether the Villager has a unit for that hut in its hands. */
   isLoaded: boolean;
 }
 
@@ -35,6 +37,8 @@ export class Work implements Activity {
 
   constructor(
     private readonly settings: JobSettings,
+    /** How urgent it is to bring what is in hand to the hut. */
+    private readonly deliverUrge: number,
     private readonly needs: NeedSettings,
     private readonly buildings: BuildingsSettings,
     private readonly stepSeconds: number,
@@ -46,17 +50,19 @@ export class Work implements Activity {
 
   urgency(villager: MutableVillager): number {
     const hut = this.jobs.hutOf(villager);
-    if (!hut) return 0;
     const progress = this.progress.get(villager.id);
-    const hasWork = progress?.isLoaded || progress?.plant || this.findPlant(hut);
-    return hasWork ? this.settings.workUrge : 0;
+    // What is in hand still goes to the hut it was gathered for, also when the Villager has left that Job.
+    if (progress?.isLoaded) return this.deliverUrge;
+    if (progress && progress.hut !== hut) this.giveUp(villager, progress);
+    if (!hut) return 0;
+    return this.progress.get(villager.id)?.plant || this.findPlant(hut) ? this.settings.workUrge : 0;
   }
 
   act(villager: MutableVillager, errand: Errand): Exertion {
-    const hut = this.jobs.hutOf(villager);
-    if (!hut) return 'awake';
+    const progress = this.progress.get(villager.id) ?? this.begin(villager);
+    if (!progress) return 'awake';
+    const { hut } = progress;
     const harvest = this.harvests[hut.type];
-    const progress = this.progressOf(villager);
     if (progress.isLoaded) {
       if (this.walker.goBeside(villager, errand, hut)) {
         putResource(hut, harvest.resource);
@@ -75,8 +81,7 @@ export class Work implements Activity {
         harvest.take(plant);
         villager.carrying = harvest.resource;
         progress.isLoaded = true;
-        progress.plant = null;
-        this.claims.set(plant, this.claimsOn(plant) - 1);
+        this.letGoOfPlant(progress);
       } else {
         villager.gathering = harvest.resource;
       }
@@ -84,13 +89,23 @@ export class Work implements Activity {
     return 'working';
   }
 
-  private progressOf(villager: MutableVillager): Progress {
-    let progress = this.progress.get(villager.id);
-    if (!progress) {
-      progress = { plant: null, secondsLeft: 0, isLoaded: false };
-      this.progress.set(villager.id, progress);
-    }
+  private begin(villager: MutableVillager): Progress | null {
+    const hut = this.jobs.hutOf(villager);
+    if (!hut) return null;
+    const progress: Progress = { plant: null, secondsLeft: 0, hut, isLoaded: false };
+    this.progress.set(villager.id, progress);
     return progress;
+  }
+
+  /** The Villager has left the hut it worked for: its plant is free for the others. */
+  private giveUp(villager: MutableVillager, progress: Progress): void {
+    this.letGoOfPlant(progress);
+    this.progress.delete(villager.id);
+  }
+
+  private letGoOfPlant(progress: Progress): void {
+    if (progress.plant) this.claims.set(progress.plant, this.claimsOn(progress.plant) - 1);
+    progress.plant = null;
   }
 
   private claimPlant(hut: Hut, progress: Progress): Plant | null {
