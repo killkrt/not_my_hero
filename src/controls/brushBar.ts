@@ -97,8 +97,10 @@ export function createBrushBar(parent: HTMLElement, options: BrushBarOptions): B
   sizeValue.className = 'brush-size-value';
   size.append(sizeLabel, slider, sizeValue, keyCap(BRUSH_SMALLER_KEY), keyCap(BRUSH_LARGER_KEY));
   slider.addEventListener('input', () => options.onRadius(Number(slider.value)));
-  // Same as the buttons: give the keyboard back once the Player lets go.
-  slider.addEventListener('change', () => slider.blur());
+  // Same as the buttons: give the keyboard back once the Player lets go, wherever that is and also when the size is the
+  // same as before. A click on the label counts as one on the slider, but comes after the button is up.
+  window.addEventListener('pointerup', () => slider.blur());
+  slider.addEventListener('click', () => slider.blur());
   row.append(size);
 
   const help = document.createElement('div');

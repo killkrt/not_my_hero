@@ -1,6 +1,7 @@
 import { terrainHeightAt } from '../simulation';
 import type { Terrain } from '../simulation';
 import type { CameraView } from '../renderer';
+import { followButton, isGameKey } from './input';
 
 /**
  * The camera, moved by the Player with mouse and keyboard.
@@ -67,19 +68,21 @@ export function createCameraControls(element: HTMLElement, terrain: Terrain, sta
   }
 
   window.addEventListener('keydown', (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event)) return;
+    if (!isGameKey(event)) return;
     keysDown.add(event.code);
   });
   window.addEventListener('keyup', (event) => keysDown.delete(event.code));
   window.addEventListener('blur', () => keysDown.clear());
 
   element.addEventListener('contextmenu', (event) => event.preventDefault());
-  element.addEventListener('pointerdown', (event) => {
-    if (event.button !== 1 && event.button !== 2) return;
-    drag = event.button === 2 ? 'rotate' : 'pan';
-    element.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
+  for (const [button, kind] of [['right', 'rotate'], ['middle', 'pan']] as const) {
+    followButton(element, button, {
+      press: () => (drag = kind),
+      release: () => {
+        if (drag === kind) drag = null;
+      },
+    });
+  }
   element.addEventListener('pointermove', (event) => {
     if (drag === 'rotate') {
       turn -= event.movementX * DRAG_ROTATE_RATE;
@@ -90,13 +93,6 @@ export function createCameraControls(element: HTMLElement, terrain: Terrain, sta
       pan(-event.movementX * metresPerPixel, event.movementY * metresPerPixel);
     }
   });
-  const endDrag = (event: PointerEvent) => {
-    if (drag === null) return;
-    drag = null;
-    if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
-  };
-  element.addEventListener('pointerup', endDrag);
-  element.addEventListener('pointercancel', endDrag);
   element.addEventListener(
     'wheel',
     (event) => {
@@ -136,9 +132,4 @@ export function createCameraControls(element: HTMLElement, terrain: Terrain, sta
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
-}
-
-function isTyping(event: KeyboardEvent): boolean {
-  const target = event.target;
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 }

@@ -2,6 +2,7 @@ import type { BrushCursor, GroundPoint } from '../renderer';
 import type { Intervention } from '../simulation';
 import { BRUSH_LARGER_KEY, BRUSH_SMALLER_KEY, brushToolColors, brushToolKeys, createBrushBar } from './brushBar';
 import type { BrushTool } from './brushBar';
+import { followButton, isGameKey } from './input';
 
 /**
  * The brush: how the Player paints and erases Zones. It turns the mouse and
@@ -176,39 +177,33 @@ export function createBrushControls(options: BrushOptions): BrushControls {
     lastTouch = touch;
   }
 
-  function endStroke(event: PointerEvent): void {
-    if (!painting) return;
+  function endStroke(): void {
     painting = false;
     lastTouch = null;
-    if (surface.hasPointerCapture(event.pointerId)) surface.releasePointerCapture(event.pointerId);
   }
 
-  surface.addEventListener('pointerdown', (event) => {
-    // Only the left button paints. The camera has the middle and the right one.
-    if (event.button !== 0 || tool === null) return;
-    painting = true;
-    lastTouch = null;
-    pointer = { clientX: event.clientX, clientY: event.clientY };
-    surface.setPointerCapture(event.pointerId);
-    event.preventDefault();
-    // Paint now, not at the next frame: a quick click must leave its stroke.
-    refresh();
+  // Only the left button paints. The camera has the middle and the right one.
+  followButton(surface, 'left', {
+    press(event) {
+      if (tool === null) return;
+      painting = true;
+      lastTouch = null;
+      pointer = { clientX: event.clientX, clientY: event.clientY };
+      // Paint now, not at the next frame: a quick click must leave its stroke.
+      refresh();
+    },
+    release: endStroke,
   });
   surface.addEventListener('pointermove', (event) => {
     pointer = { clientX: event.clientX, clientY: event.clientY };
   });
-  surface.addEventListener('pointerup', endStroke);
-  surface.addEventListener('pointercancel', endStroke);
   surface.addEventListener('pointerleave', () => {
     if (!painting) pointer = null;
   });
-  window.addEventListener('blur', () => {
-    painting = false;
-    lastTouch = null;
-  });
+  window.addEventListener('blur', endStroke);
 
   window.addEventListener('keydown', (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event)) return;
+    if (!isGameKey(event)) return;
     const key = event.key.toLowerCase();
     // A size key held down keeps resizing; a tool key held down must not flip the tool on and off.
     if (key === BRUSH_SMALLER_KEY) setRadius(radius - keyStep(radius));
@@ -226,11 +221,4 @@ export function createBrushControls(options: BrushOptions): BrushControls {
 
 function keyStep(radius: number): number {
   return Math.max(Math.round(radius * KEY_RADIUS_STEP), 1);
-}
-
-/** True while the Player is writing in a text box: the keys are not for the game then. */
-function isTyping(event: KeyboardEvent): boolean {
-  const target = event.target;
-  if (target instanceof HTMLTextAreaElement) return true;
-  return target instanceof HTMLInputElement && target.type !== 'range';
 }

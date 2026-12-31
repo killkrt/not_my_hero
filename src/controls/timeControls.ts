@@ -1,4 +1,5 @@
 import { followLanguage, translate } from './i18n';
+import { isGameKey } from './input';
 
 /**
  * The time controls: pause, and run the game at 1x, 2x or 4x, from buttons on
@@ -70,7 +71,7 @@ export function createTimeControls(parent: HTMLElement, target: SpeedTarget): vo
   }
 
   window.addEventListener('keydown', (event) => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isTyping(event)) return;
+    if (event.repeat || !isGameKey(event)) return;
     if (event.code === PAUSE_CODE) {
       // A button that has the keyboard focus answers Space itself.
       if (event.target instanceof HTMLButtonElement) return;
@@ -95,9 +96,4 @@ function addButton(root: HTMLElement, onClick: () => void): HTMLButtonElement {
   button.addEventListener('click', onClick);
   root.append(button);
   return button;
-}
-
-function isTyping(event: KeyboardEvent): boolean {
-  const target = event.target;
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 }
