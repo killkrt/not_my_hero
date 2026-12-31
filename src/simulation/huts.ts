@@ -26,6 +26,7 @@ export class Huts {
    * they are asleep.
    */
   advance(): void {
+    this.freeTheFirstWoodcuttersHut();
     if (this.stepsToNextStart > 0) {
       this.stepsToNextStart -= 1;
       return;
@@ -37,11 +38,18 @@ export class Huts {
     if (wanted.length === 0) return;
     this.stepsToNextStart = this.stepsBetweenStarts;
     wanted.sort((a, b) => this.shortages.urgencyOf(b) - this.shortages.urgencyOf(a));
-    for (const type of wanted) {
-      if (this.construction.start(type)) return;
-      // No spot for it, but the last Wood is kept for the day the Player paints a Zone that has one.
-      if (type === 'woodcuttersHut' && this.shortages.isOnLastWood) return;
-    }
+    for (const type of wanted) if (this.construction.start(type)) return;
+  }
+
+  /**
+   * The first woodcutter's hut is free when Wood is lacking. Without one no Wood ever comes, so a People that has not
+   * Wood enough for it builds it with what is already there. The next huts always cost their Wood.
+   */
+  private freeTheFirstWoodcuttersHut(): void {
+    const { construction, shortages } = this;
+    const site = construction.sites.find(({ type }) => type === 'woodcuttersHut');
+    if (!site || construction.hasFinished('woodcuttersHut')) return;
+    if (shortages.woodAtHand() < site.woodCost - site.resources.wood) site.woodCost = site.resources.wood;
   }
 
   /** Whether a hut of this type is under construction or still has a free Job place. */

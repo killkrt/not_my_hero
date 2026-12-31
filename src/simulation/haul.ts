@@ -60,13 +60,20 @@ export class Haul implements Activity {
     if (!trip) return 'awake';
     if (!trip.isTaken) {
       if (!this.walker.goBeside(villager, errand, trip.from)) return 'working';
-      if (trip.from === this.camp) this.reconsider(trip);
+      if (trip.from === this.camp && !this.reconsider(trip)) {
+        // Nobody needs the Wood any more.
+        this.interrupted(villager);
+        return 'working';
+      }
       if (takeResource(trip.from, trip.resource)) {
         villager.carrying = trip.resource;
         trip.isTaken = true;
         add(this.toBeTaken, trip.from, -1);
       }
-    } else if (this.walker.goBeside(villager, errand, trip.to)) {
+      return 'working';
+    }
+    if (trip.from === this.camp && !needsWood(trip.to)) this.redirect(trip, this.findSite() ?? this.camp);
+    if (this.walker.goBeside(villager, errand, trip.to)) {
       putResource(trip.to, trip.resource);
       villager.carrying = null;
       add(this.toBeBrought, trip.to, -1);
@@ -92,11 +99,22 @@ export class Haul implements Activity {
     return trip;
   }
 
-  /** Another site may have come to need the Wood more since the trip was claimed. */
-  private reconsider(trip: Trip): void {
+  /**
+   * Another site may have come to need the Wood more since the trip was claimed, and the one it was for may need none:
+   * the first woodcutter's hut becomes free when Wood is lacking. Returns false when no site needs the Wood.
+   */
+  private reconsider(trip: Trip): boolean {
     add(this.toBeBrought, trip.to, -1);
-    trip.to = this.findSite() ?? trip.to;
+    const site = this.findSite();
     add(this.toBeBrought, trip.to, 1);
+    if (site) this.redirect(trip, site);
+    return site !== null;
+  }
+
+  private redirect(trip: Trip, to: Building): void {
+    add(this.toBeBrought, trip.to, -1);
+    trip.to = to;
+    add(this.toBeBrought, to, 1);
   }
 
   /** The most useful trip nobody has claimed yet, or null when there is nothing to carry. */
@@ -139,6 +157,11 @@ export class Haul implements Activity {
   private unclaimedAt(building: Building, resource: Resource): number {
     return building.resources[resource] - (this.toBeTaken.get(building) ?? 0);
   }
+}
+
+/** Whether a Building Site still waits for Wood. */
+function needsWood(site: Building): boolean {
+  return site.progress < 1 && site.resources.wood < site.woodCost;
 }
 
 function add(units: Map<Building, number>, building: Building, change: number): void {

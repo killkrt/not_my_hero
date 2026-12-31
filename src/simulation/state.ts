@@ -115,7 +115,7 @@ export interface Building {
   readonly depth: number;
   /** Units of each Resource the Building holds. */
   readonly resources: ResourceCounts;
-  /** Units of Wood it takes to build. */
+  /** Units of Wood it takes to build. The first woodcutter's hut takes less, down to none, when the Camp has not enough. */
   readonly woodCost: number;
   /** How much of the building work is done, from 0 to 1. At 1, and only then, the Building is finished. */
   readonly progress: number;

@@ -344,6 +344,131 @@ describe('a People short of Wood', () => {
   });
 });
 
+describe("the first woodcutter's hut", () => {
+  it('is built without Wood when the Homes have used all of it up, and the People has Wood again', () => {
+    // 20 Villagers want five Homes: the 30 Wood of the Camp are gone after three.
+    const world = createWorld(5, {
+      map: smallMap,
+      clock: noNight,
+      needs: noNeeds,
+      camp: { startingWood: 30 },
+      villagers: { startingCount: 20 },
+      buildings: { home: { workSeconds: 20 } },
+    });
+    const { state } = world;
+    paint(world, 'housing', 25, 0, 25);
+    const homes = () => state.buildings.filter((building) => building.type === 'home');
+    advanceUntil(world, 6000, () => homes().filter((home) => home.progress === 1).length === 3);
+    advance(world, 1000);
+    expect(woodOf(state)).toBe(0);
+
+    paint(world, 'foraging', 60, 0, -30);
+    advanceUntil(world, 100, () => hutsOf(state).length > 0);
+    const startedAt = state.step;
+    advanceUntil(world, 3000, () => finishedHutsOf(state).length > 0);
+
+    expect(finishedHutsOf(state)[0].woodCost).toBe(0);
+    // It still takes the building time: 60 s of work, at most three builders at once.
+    expect(state.step - startedAt).toBeGreaterThanOrEqual(200);
+    advanceUntil(world, 20_000, () => homes().length === 5 && homes().every((home) => home.progress === 1));
+  });
+
+  it.each([2, 3, 5, 6, 11, 15])('is finished with the Wood it got so far when the Camp runs dry, and no Wood is wasted on it (seed %i)', (seed) => {
+    // 40 Villagers want ten Homes, so all the Wood is spoken for from the start.
+    const world = createWorld(seed, {
+      map: smallMap,
+      clock: noNight,
+      needs: noNeeds,
+      camp: { startingWood: 30, startingBerries: 400 },
+      villagers: { startingCount: 40 },
+      buildings: { home: { workSeconds: 1e6 }, woodcuttersHut: { gatherSeconds: 1e6 } },
+      construction: { secondsBetweenStarts: 0.1 },
+    });
+    const { state } = world;
+    const camp = campOf(state);
+    const inHand = () => state.villagers.filter((villager) => villager.carrying === 'wood').length;
+    paint(world, 'housing', 25, 0, 25);
+    // Too little is left for the hut, but with what is in the hands of the carriers it looks like enough.
+    advanceUntil(world, 1000, () => camp.resources.wood < 8);
+    expect(camp.resources.wood).toBeGreaterThan(0);
+    expect(inHand()).toBeGreaterThan(3);
+    paint(world, 'foraging', 60, 0, -30);
+    advanceUntil(world, 3, () => hutsOf(state).length > 0);
+    const [hut] = hutsOf(state);
+    expect(hut.woodCost).toBe(8);
+
+    let given = 0;
+    advanceUntil(world, 6000, () => {
+      expect(hut.resources.wood).toBeLessThanOrEqual(hut.woodCost);
+      if (hut.progress < 1) given = hut.resources.wood;
+      return hut.progress === 1;
+    });
+    expect(given).toBeGreaterThan(0);
+    expect(given).toBeLessThan(8);
+    expect(hut.woodCost).toBe(given);
+    // Every other unit is where it is of use: at the sites of the Homes.
+    advance(world, 2000);
+    expect(woodOf(state)).toBe(30 - given);
+    expect(hut.resources.wood).toBe(0);
+    expect(camp.resources.wood + inHand()).toBe(0);
+  });
+
+  it('is the only free one: the next hut waits for its Wood', () => {
+    const world = createWorld(5, {
+      map: smallMap,
+      clock: noNight,
+      needs: noNeeds,
+      camp: { startingWood: 0, startingBerries: 400 },
+      buildings: { woodcuttersHut: { workSeconds: 5, gatherSeconds: 200, jobPlaces: 1, workerShare: 0.5 } },
+    });
+    const { state } = world;
+    paint(world, 'foraging', 60);
+    advanceUntil(world, 3000, () => hutsOf(state).length === 2);
+    const [first, second] = hutsOf(state);
+    expect(first.woodCost).toBe(0);
+    expect(first.progress).toBe(1);
+
+    let brought = 0;
+    advanceUntil(world, 40_000, () => {
+      expect(hutsOf(state).length).toBe(2);
+      expect(second.woodCost).toBe(8);
+      if (second.progress < 1 && second.resources.wood < 8) expect(second.progress).toBe(0);
+      brought = Math.max(brought, second.resources.wood);
+      return second.progress === 1;
+    });
+    expect(brought).toBe(8);
+  });
+
+  it('costs its Wood when the Camp has enough', () => {
+    const world = createWorld(5, { map: smallMap, clock: noNight, needs: noNeeds, camp: { startingWood: 8, startingBerries: 400 } });
+    const { state } = world;
+    paint(world, 'foraging', 60);
+    advanceUntil(world, 6000, () => finishedHutsOf(state).length > 0);
+    expect(hutsOf(state)[0].woodCost).toBe(8);
+    expect(woodOf(state)).toBe(0);
+  });
+
+  it('needs trees even when it is free, and comes as soon as the Player zones some, however late', () => {
+    // Real Days: a starving Villager is too slow to get anything done in a short one.
+    const world = createWorld(5, { map: smallMap, camp: { startingWood: 0, startingBerries: 0 }, buildings: { home: { woodCost: 4 } } });
+    const { state } = world;
+    paint(world, 'housing', 20, 25, 0);
+    // Away from the wood: no hut there has a single tree to fell.
+    const { x, y } = campOf(state);
+    expect(treesAround(state, { x: x - 22, y: y + 12 }, 35)).toBe(0);
+    paint(world, 'foraging', 5, -22, 12);
+    advance(world, 2400 * 5);
+    expect(hutsOf(state)).toEqual([]);
+    expect(state.villagers.every((villager) => villager.starving)).toBe(true);
+
+    paint(world, 'foraging', 60, 0, -45);
+    advanceUntil(world, 2400 * 2, () => finishedHutsOf(state).length > 0);
+    advanceUntil(world, 2400 * 25, () =>
+      state.villagers.every((villager) => villager.home !== null && !villager.starving),
+    );
+  });
+});
+
 describe("the Building Site of a woodcutter's hut", () => {
   it('gets its Wood before the Homes while the People is short of Wood, even when they were started first', () => {
     // 30 Villagers without a Home: the Homes they start want far more than the 24 Wood of the Camp.

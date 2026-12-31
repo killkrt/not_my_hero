@@ -72,6 +72,8 @@ Seven Zone Types: Housing, Farming, Crafting, Mining, Foraging, Training, Sacred
 **Who starts a construction.**
 - A Home is started by Villagers who have none, for example a new couple.
 - Every other Building is started by the People's most urgent shortage that the Zone can answer (no planks: a sawmill).
+- The first woodcutter's hut is free when Wood is lacking: a People that has none and not enough Wood for one builds it without Wood. It still needs time and trees. Otherwise a People that has used up its Wood could never build again.
+- A hut goes up only where there is enough to gather around it, and only a share of the Villagers works in huts of the same type, so that Laborers are always left to carry and build.
 
 **Where.** Each free spot in the Zone gets a score: better if flat, close to what that Building needs (trees for a woodcutter, a Storehouse, Trails), and not crowded against other Buildings.
 
@@ -138,8 +140,8 @@ Possible later additions, not planned yet: grain, flour, and bread; tools made o
 
 ## Milestones
 
-1. **A village that lives.** Generated map, camera, one People with a Camp and 10 Villagers, brush for Housing and Foraging Zones, hunger and tiredness, day and night, Wood and Berries carried by hand, Homes built by those who have none, Trails. No threats, Seasons, Faith, Disease, or other Peoples.
-2. **Full economy.** All Zone Types, the full Resource list, Jobs, Storehouses.
+1. **A village that lives.** Generated map, camera, one People with a Camp and 10 Villagers, brush for Housing and Foraging Zones, hunger and tiredness, day and night, Wood and Berries carried by hand, Homes built by those who have none, Jobs in the two huts that bring the Wood and the Berries, Trails. No threats, Seasons, Faith, Disease, or other Peoples.
+2. **Full economy.** All Zone Types, the full Resource list, Jobs in every Building, Storehouses, dismantling after repainting.
 3. **Time and survival.** Seasons, Weather, ageing and births, death and burial, Disease, Extinction, score, saves.
 4. **Faith and Interventions.** Phenomena, terrain, Interventions on Buildings, inspection panel.
 5. **Night.** Light, Creatures, Outlaws, Soldiers, Rally Points.

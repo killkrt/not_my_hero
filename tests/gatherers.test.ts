@@ -389,29 +389,30 @@ describe('a People short of both Wood and food', () => {
     expect(run(30, 36, 40).started).toBe('woodcuttersHut');
   });
 
-  it("builds the woodcutter's hut first when the Camp has not Wood enough for both huts", () => {
-    const woodcuttersFirst = { started: 'woodcuttersHut', finished: 'woodcuttersHut' };
-    // All the food is missing, but a gatherer's hut would leave less Wood than the 8 for a woodcutter's hut.
-    expect(run(15, 0, 20)).toEqual(woodcuttersFirst);
-    expect(run(8, 0, 20)).toEqual(woodcuttersFirst);
-    // Also when so little Wood is wanted that there would be no shortage yet.
-    expect(run(15, 0, 5)).toEqual(woodcuttersFirst);
-    // With 16 there is enough for both.
-    expect(run(16, 0, 20).started).toBe('gatherersHut');
+  it('has both huts in the end also when the Camp has not Wood enough for both, or none at all', () => {
+    // Food is the more urgent shortage, so the gatherer's hut may take the last Wood.
+    expect(run(15, 0, 20).started).toBe('gatherersHut');
+    expect(run(8, 0, 20).started).toBe('gatherersHut');
+    // Also when so little Wood is wanted that there is no shortage at first.
+    expect(run(8, 0, 5).started).toBe('gatherersHut');
+    expect(run(0, 0, 0).finished).toBe('woodcuttersHut');
   });
 
-  it("keeps its last Wood for a woodcutter's hut, even where there are no trees for one yet", () => {
-    const world = createWorld(5, {
-      map: smallMap,
-      clock: noNight,
-      camp: { startingWood: 15, startingBerries: 0 },
-      // No spot has as many trees as that.
-      buildings: { woodcuttersHut: { plantsNeeded: 10_000 } },
-    });
+  it.each([2, 5, 7, 19])('is fed by a Foraging Zone with bushes but no trees, on the Wood the Homes have left (seed %i)', (seed) => {
+    // No spot has as many trees as that: it is as if there were none.
+    const world = createWorld(seed, { buildings: { woodcuttersHut: { plantsNeeded: 100_000 } } });
+    const { state } = world;
     paint(world, 'foraging', 60);
-    advance(world, 4000);
-    expect(hutTypesOf(world.state)).toEqual([]);
-    expect(campOf(world.state).resources.wood).toBe(15);
+    paint(world, 'housing', 22, 25, 0);
+    for (let step = 0; step < 2400 * 10; step++) {
+      world.advance();
+      if (state.villagers.some((villager) => villager.starving)) throw new Error(`somebody starves at step ${step}`);
+    }
+    expect(finishedHutsOf(state).length).toBeGreaterThan(0);
+    expect(allOf(state, 'woodcuttersHut')).toEqual([]);
+    expect(state.villagers.every((villager) => villager.home !== null)).toBe(true);
+    // The starting Berries are long gone by now.
+    expect(campOf(state).resources.berries).toBeGreaterThan(0);
   });
 });
 

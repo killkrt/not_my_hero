@@ -68,12 +68,6 @@ export class Construction {
     return this.buildings.some((building) => building.type === type && building.progress === 1);
   }
 
-  /** The Wood that a Building of this type still needs: what its Building Site waits for, or all it costs when there is none. */
-  woodNeededFor(type: BuildableType): number {
-    const site = this.sites.find((other) => other.type === type);
-    return site ? Math.max(site.woodCost - site.resources.wood, 0) : this.types[type].woodCost;
-  }
-
   /** What the workers of a Building will gather around it, or null when it has none. */
   private gatheringOf(type: BuildableType): Gathering | null {
     if (type === 'home') return null;
