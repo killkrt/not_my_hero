@@ -56,6 +56,10 @@ export interface MapSettings {
   readonly woodStretch: number;
   /** Berry bushes per square kilometre of map. */
   readonly berryBushesPerSquareKm: number;
+  /** How many spots are tried for the middle of a wood. When all of them are under water, the map has one wood less. */
+  readonly woodSpotsTried: number;
+  /** How many spots are tried for each tree and each berry bush. When none of them is free, the map has one less. */
+  readonly plantSpotsTried: number;
 }
 
 export interface CampSettings {
@@ -102,6 +106,8 @@ export interface VillagerSettings {
   readonly strollMaxPauseSeconds: number;
   /** A Villager is beside a Building when it is at most this far outside the circle around its footprint, in metres, and beside a tree when it is at most this far from it. */
   readonly besideDistance: number;
+  /** How many spots a Villager tries when it looks for a free one to walk to. When none is, it tries again at the next step. */
+  readonly spotsTried: number;
 }
 
 /** The Needs of a Villager. Each has a level from 0 (no Need at all) to 1 (as strong as it gets). */
@@ -262,6 +268,11 @@ export interface ConstructionSettings {
   /** Largest difference in height under a Building, in metres. On steeper ground nothing is built. */
   readonly maxHeightDifference: number;
   /**
+   * A Building is turned along the slope. On ground with less than about this slope, as the climb or drop per metre, it
+   * is turned any way instead. More than 0.
+   */
+  readonly levelSlope: number;
+  /**
    * Ground kept free of water and of other Buildings all around a Building, in
    * metres. At 1.5 or more Villagers can always walk all the way around it, so
    * no Building ever cuts a place off.
@@ -302,6 +313,8 @@ export const defaultSettings: Settings = {
     woodSizeSpread: 0.4,
     woodStretch: 0.8,
     berryBushesPerSquareKm: 400,
+    woodSpotsTried: 64,
+    plantSpotsTried: 8,
   },
   clock: {
     dayLengthSeconds: 240,
@@ -327,6 +340,7 @@ export const defaultSettings: Settings = {
     strollMinPauseSeconds: 2,
     strollMaxPauseSeconds: 8,
     besideDistance: 2,
+    spotsTried: 200,
   },
   needs: {
     startingLevelMax: 0.2,
@@ -405,6 +419,7 @@ export const defaultSettings: Settings = {
     secondsBetweenStarts: 2,
     spotsTried: 200,
     maxHeightDifference: 2.5,
+    levelSlope: 0.05,
     clearance: 2,
     roomyGap: 6,
     halfwayDistance: 40,

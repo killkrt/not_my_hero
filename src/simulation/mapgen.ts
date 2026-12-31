@@ -11,9 +11,6 @@ export interface GeneratedMap {
   readonly berryBushes: Plant[];
 }
 
-/** How many times a tree or a berry bush looks for a free spot before giving up. */
-const PLACEMENT_ATTEMPTS = 8;
-
 /** Generate the map of a new world. Everything random comes from `random`. */
 export function generateMap(settings: MapSettings, random: Random): GeneratedMap {
   const heights = generateHeights(settings, random.nextUint32());
@@ -78,7 +75,7 @@ function growWoods(settings: MapSettings, plants: PlantPlacer, random: Random): 
   const woods = Math.ceil((woodsPerSquareKm * size * size) / 1_000_000);
   const trees: Tree[] = [];
   for (let wood = 0; wood < woods; wood++) {
-    const centre = pickDrySpot(size, plants, random);
+    const centre = pickDrySpot(settings, plants, random);
     if (!centre) continue;
 
     // Each wood has its own size, and is stretched in its own direction, so woods are not all round.
@@ -91,7 +88,7 @@ function growWoods(settings: MapSettings, plants: PlantPlacer, random: Random): 
     const treeCount = Math.round(treesPerWood * relativeSize * relativeSize * (1 + stretchAmount));
 
     for (let tree = 0; tree < treeCount; tree++) {
-      for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
+      for (let attempt = 0; attempt < settings.plantSpotsTried; attempt++) {
         const spot = pickInDisc(random);
         // Pull the spot towards the centre, so the wood is thick in the middle and thin at the rim.
         const pull = Math.sqrt(random.next()) * woodRadius * relativeSize;
@@ -113,7 +110,7 @@ function scatterBerryBushes(settings: MapSettings, plants: PlantPlacer, random: 
   const count = Math.ceil((berryBushesPerSquareKm * size * size) / 1_000_000);
   const berryBushes: Plant[] = [];
   for (let bush = 0; bush < count; bush++) {
-    for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < settings.plantSpotsTried; attempt++) {
       const x = random.next() * size;
       const y = random.next() * size;
       if (plants.tryPlace(x, y)) {
@@ -125,8 +122,9 @@ function scatterBerryBushes(settings: MapSettings, plants: PlantPlacer, random: 
   return berryBushes;
 }
 
-function pickDrySpot(size: number, plants: PlantPlacer, random: Random): { x: number; y: number } | null {
-  for (let attempt = 0; attempt < 64; attempt++) {
+/** Where a wood has its middle: anywhere on dry land. */
+function pickDrySpot({ size, woodSpotsTried }: MapSettings, plants: PlantPlacer, random: Random): { x: number; y: number } | null {
+  for (let attempt = 0; attempt < woodSpotsTried; attempt++) {
     const x = random.next() * size;
     const y = random.next() * size;
     if (plants.isDry(x, y)) return { x, y };

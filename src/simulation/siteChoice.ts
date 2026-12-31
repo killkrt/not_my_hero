@@ -25,9 +25,6 @@ export interface Gathering {
   readonly plantsWanted: number;
 }
 
-/** Below about this slope the ground hardly matters for which way a Building is turned. */
-const LEVEL_SLOPE = 0.05;
-
 /**
  * Chooses where a new Building stands. It tries random spots of the matching
  * Zone, drops those where the Building cannot stand, scores the others and
@@ -172,12 +169,13 @@ export class SiteChooser {
   /** Which way to turn a Building: along the slope's level line where the ground is steep, any way where it is flat. */
   private pickAxis(x: number, y: number, probe: number): { x: number; y: number } {
     const { grid, random } = this;
+    const { levelSlope } = this.settings;
     const heightAt = (px: number, py: number) => grid.heights[cellAt(grid, px, py)];
     const levelX = -(heightAt(x, y + probe) - heightAt(x, y - probe)) / (2 * probe);
     const levelY = (heightAt(x + probe, y) - heightAt(x - probe, y)) / (2 * probe);
     const any = pickDirection(random);
     // A Building turned half way round fits the same: take the side that agrees with the level line.
-    const side = any.x * levelX + any.y * levelY < 0 ? -LEVEL_SLOPE : LEVEL_SLOPE;
+    const side = any.x * levelX + any.y * levelY < 0 ? -levelSlope : levelSlope;
     const axisX = any.x * side + levelX;
     const axisY = any.y * side + levelY;
     const length = Math.sqrt(axisX * axisX + axisY * axisY);

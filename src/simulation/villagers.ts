@@ -44,9 +44,6 @@ export interface Walker {
   goNear(villager: MutableVillager, errand: Errand, place: Place): boolean;
 }
 
-/** How many times a Villager looks for a free spot to stand on before giving up. */
-const SPOT_ATTEMPTS = 200;
-
 /**
  * The Villagers of a People: who they are, where they are, and what each one
  * does at every step.
@@ -281,7 +278,7 @@ export class Villagers implements Walker {
   ): { x: number; y: number } | null {
     const { grid, random } = this;
     const landmass = grid.landmass[cellAt(grid, from.x, from.y)];
-    for (let attempt = 0; attempt < SPOT_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < this.settings.spotsTried; attempt++) {
       const dx = random.next() * 2 - 1;
       const dy = random.next() * 2 - 1;
       if (dx * dx + dy * dy > 1) continue;
