@@ -1,11 +1,11 @@
 import type { Construction } from './construction';
+import { Cooldown } from './cooldown';
 import type { Building, Clock, Villager } from './state';
 import type { MutableVillager } from './villagers';
 
 /** The Homes of a People: when a new one is started, and who lives where. */
 export class Homes {
-  /** Steps until the Villagers without a Home may look for a spot again. */
-  private stepsToNextStart = 0;
+  private readonly cooldown: Cooldown;
   /** The finished Homes, by Building id. */
   private readonly finished = new Map<number, Building>();
 
@@ -13,20 +13,19 @@ export class Homes {
     private readonly villagers: readonly MutableVillager[],
     private readonly construction: Construction,
     private readonly clock: Clock,
-    private readonly stepsBetweenStarts: number,
-  ) {}
+    stepsBetweenStarts: number,
+  ) {
+    this.cooldown = new Cooldown(stepsBetweenStarts);
+  }
 
   /**
    * Let the Villagers without a Home start one, if they need to: when the Homes
    * under construction do not have room for them all. At night they are asleep.
    */
   advance(): void {
-    if (this.stepsToNextStart > 0) {
-      this.stepsToNextStart -= 1;
-      return;
-    }
+    if (!this.cooldown.passStep()) return;
     if (this.clock.isNight || this.homelessCount() <= this.roomUnderConstruction()) return;
-    this.stepsToNextStart = this.stepsBetweenStarts;
+    this.cooldown.restart();
     this.construction.start('home');
   }
 

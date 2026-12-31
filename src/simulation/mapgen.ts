@@ -2,7 +2,7 @@ import type { Plant } from './harvest';
 import { layeredNoise } from './noise';
 import type { Random } from './random';
 import type { MapSettings } from './settings';
-import type { Tree } from './state';
+import type { Position, Tree } from './state';
 
 export interface GeneratedMap {
   readonly heights: Float32Array;
@@ -123,7 +123,7 @@ function scatterBerryBushes(settings: MapSettings, plants: PlantPlacer, random: 
 }
 
 /** Where a wood has its middle: anywhere on dry land. */
-function pickDrySpot({ size, woodSpotsTried }: MapSettings, plants: PlantPlacer, random: Random): { x: number; y: number } | null {
+function pickDrySpot({ size, woodSpotsTried }: MapSettings, plants: PlantPlacer, random: Random): Position | null {
   for (let attempt = 0; attempt < woodSpotsTried; attempt++) {
     const x = random.next() * size;
     const y = random.next() * size;
@@ -133,7 +133,7 @@ function pickDrySpot({ size, woodSpotsTried }: MapSettings, plants: PlantPlacer,
 }
 
 /** A point spread evenly over the disc of radius 1. No trigonometry, so it is the same on every machine. */
-function pickInDisc(random: Random): { x: number; y: number } {
+function pickInDisc(random: Random): Position {
   for (;;) {
     const x = random.next() * 2 - 1;
     const y = random.next() * 2 - 1;

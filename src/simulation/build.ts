@@ -1,5 +1,5 @@
 import type { Activity, Exertion } from './activities';
-import type { Construction, MutableBuilding } from './construction';
+import type { BuildingSite, Construction } from './construction';
 import { paceOf } from './needs';
 import type { ConstructionSettings, NeedSettings } from './settings';
 import type { Shortages } from './shortages';
@@ -12,7 +12,7 @@ import type { Errand, MutableVillager, Walker } from './villagers';
 export class Build implements Activity {
   readonly name = 'build';
   /** The Building Site each Villager works at or is on its way to, by Villager id. */
-  private readonly workplaces = new Map<number, MutableBuilding>();
+  private readonly workplaces = new Map<number, BuildingSite>();
 
   constructor(
     private readonly settings: ConstructionSettings,
@@ -44,18 +44,18 @@ export class Build implements Activity {
   }
 
   /** Where a Villager already works, unless the others have finished it in the meantime. */
-  private workplaceOf(villager: MutableVillager): MutableBuilding | null {
+  private workplaceOf(villager: MutableVillager): BuildingSite | null {
     const site = this.workplaces.get(villager.id);
     return site && site.progress < 1 ? site : null;
   }
 
-  private findWorkplace(): MutableBuilding | null {
+  private findWorkplace(): BuildingSite | null {
     return this.shortages.mostPressingSite(
       (site) => site.resources.wood >= site.woodCost && this.buildersAt(site) < this.settings.buildersPerSite,
     );
   }
 
-  private buildersAt(site: MutableBuilding): number {
+  private buildersAt(site: BuildingSite): number {
     let count = 0;
     for (const workplace of this.workplaces.values()) if (workplace === site) count++;
     return count;

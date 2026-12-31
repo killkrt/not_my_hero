@@ -67,6 +67,12 @@ export interface Clock {
   readonly nightStart: number;
 }
 
+/** A place on the ground, in metres: see `WorldState`. */
+export interface Position {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface Terrain {
   /** Cells per side of the square map. Cells are 1 m wide. */
   readonly size: number;
@@ -76,16 +82,12 @@ export interface Terrain {
   readonly waterLevel: number;
 }
 
-export interface Tree {
+export interface Tree extends Position {
   readonly id: number;
-  readonly x: number;
-  readonly y: number;
 }
 
-export interface BerryBush {
+export interface BerryBush extends Position {
   readonly id: number;
-  readonly x: number;
-  readonly y: number;
   /** Units of Berries on it now. At 0 the bush is empty. */
   readonly berries: number;
 }
@@ -98,13 +100,12 @@ export type BuildingType = 'camp' | 'home' | 'woodcuttersHut' | 'gatherersHut';
  * (`progress` below 1). A Building Site first waits for all the Wood it costs,
  * which it holds in `resources`; then the Villagers build it, and `progress`
  * rises. The Wood is used up when the Building is finished.
+ *
+ * Its position is the centre of its footprint.
  */
-export interface Building {
+export interface Building extends Position {
   readonly id: number;
   readonly type: BuildingType;
-  /** Centre of the Building's footprint. */
-  readonly x: number;
-  readonly y: number;
   /**
    * The footprint is a rectangle of `width` by `depth` metres around the
    * centre, turned by `rotation` radians: at 0 the width runs east (+x), at a
@@ -138,10 +139,8 @@ export type ResourceCounts = { readonly [R in Resource]: number };
 export type VillagerActivity = 'idle' | 'eat' | 'rest' | 'work' | 'haul' | 'build';
 
 /** A member of the People. There are no children yet, so every Villager is an adult. */
-export interface Villager {
+export interface Villager extends Position {
   readonly id: number;
-  readonly x: number;
-  readonly y: number;
   readonly activity: VillagerActivity;
   /** The Need for food, from 0 (just fed) to 1 (starving). */
   readonly hunger: number;

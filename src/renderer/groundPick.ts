@@ -1,11 +1,5 @@
 import { terrainHeightAt } from '../simulation';
-import type { Terrain } from '../simulation';
-
-/** A position on the ground, in metres, as in the Simulation state. */
-export interface GroundPoint {
-  readonly x: number;
-  readonly y: number;
-}
+import type { Position, Terrain } from '../simulation';
 
 /** A line of sight: where it starts and which way it goes. Sim (x, y) on the ground, plus height. */
 export interface SightLine {
@@ -33,7 +27,7 @@ const OFF_MAP_STRIDE = 4;
  * It walks along the line in strides that shorten as the line nears the
  * surface, then closes in on the crossing.
  */
-export function pickGround(terrain: Terrain, line: SightLine): GroundPoint | null {
+export function pickGround(terrain: Terrain, line: SightLine): Position | null {
   const { size, waterLevel } = terrain;
 
   /** Height of the line above the surface at `distance`, or `null` beside the map. */

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../src/simulation';
-import type { Building, World, WorldState } from '../src/simulation';
+import type { Building, Position, World, WorldState } from '../src/simulation';
 import { campOf, metresBetween } from './helpers';
-import type { Position } from './helpers';
 
 /** Steps of 0.1 s in a Day of 240 s. */
 const STEPS_PER_DAY = 2400;

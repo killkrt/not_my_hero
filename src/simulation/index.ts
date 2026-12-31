@@ -43,6 +43,7 @@ export type {
   Building,
   BuildingType,
   Clock,
+  Position,
   Resource,
   ResourceCounts,
   Terrain,

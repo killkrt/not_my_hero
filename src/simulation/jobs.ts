@@ -1,13 +1,13 @@
-import type { HutType } from './construction';
+import type { Hut, HutType } from './construction';
 import type { BuildingsSettings } from './settings';
-import type { Building, Villager } from './state';
+import type { Villager } from './state';
 import type { MutableVillager } from './villagers';
 
 /** The Jobs of a People: which places the finished huts offer, and who has them. */
 export class Jobs {
   /** The finished huts, the oldest first. */
-  readonly huts: Building[] = [];
-  private readonly hutsById = new Map<number, Building>();
+  readonly huts: Hut[] = [];
+  private readonly hutsById = new Map<number, Hut>();
   /** How many Job places are taken, by hut id. */
   private readonly taken = new Map<number, number>();
   /** How many Villagers have their Job in a hut of each type. */
@@ -19,10 +19,10 @@ export class Jobs {
   ) {}
 
   /** A hut is finished: Laborers take its Job places, the nearest Laborer first. Whoever takes one keeps it. */
-  open(hut: Building): void {
+  open(hut: Hut): void {
     this.huts.push(hut);
     this.hutsById.set(hut.id, hut);
-    const type = hut.type as HutType;
+    const { type } = hut;
     let taken = 0;
     while (taken < hut.jobPlaces && this.hasTakers(type)) {
       const laborer = this.nearestLaborer(hut);
@@ -46,11 +46,11 @@ export class Jobs {
   }
 
   /** The hut a Villager has its Job in, or null for a Laborer. */
-  hutOf(villager: Villager): Building | null {
+  hutOf(villager: Villager): Hut | null {
     return villager.job === null ? null : (this.hutsById.get(villager.job) ?? null);
   }
 
-  private nearestLaborer(hut: Building): MutableVillager | null {
+  private nearestLaborer(hut: Hut): MutableVillager | null {
     let nearest: MutableVillager | null = null;
     let nearestSquared = Infinity;
     for (const villager of this.villagers) {

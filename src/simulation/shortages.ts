@@ -1,4 +1,4 @@
-import type { BuildableType, Construction, HutType, MutableBuilding } from './construction';
+import type { BuildableType, BuildingSite, Construction, HutType } from './construction';
 import type { ShortageSettings } from './settings';
 import type { Building, Villager } from './state';
 
@@ -40,11 +40,11 @@ export class Shortages {
    * shortage first, and the oldest site among equals. Otherwise the Homes could
    * use up the Wood that the first woodcutter's hut takes, and no more would come.
    */
-  mostPressingSite(accepts: (site: MutableBuilding) => boolean): MutableBuilding | null {
-    let best: MutableBuilding | null = null;
+  mostPressingSite(accepts: (site: BuildingSite) => boolean): BuildingSite | null {
+    let best: BuildingSite | null = null;
     let bestUrgency = -1;
     for (const site of this.construction.sites) {
-      const urgency = this.urgencyOf(site.type as BuildableType);
+      const urgency = this.urgencyOf(site.type);
       if (urgency <= bestUrgency || !accepts(site)) continue;
       best = site;
       bestUrgency = urgency;

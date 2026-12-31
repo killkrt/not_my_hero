@@ -1,10 +1,5 @@
 /** What several test files share. Like the tests, it only knows the Simulation interface. */
-import type { Building, Terrain, World, WorldState, ZoneType } from '../src/simulation';
-
-export interface Position {
-  readonly x: number;
-  readonly y: number;
-}
+import type { Building, Position, Terrain, World, WorldState, ZoneType } from '../src/simulation';
 
 /** A small map is quick to generate. Steps are of 0.1 s. */
 export const smallMap = { size: 256 } as const;

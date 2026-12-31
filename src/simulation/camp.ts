@@ -3,12 +3,7 @@ import type { Grid } from './grid';
 import type { Random } from './random';
 import { WalkingReach } from './reach';
 import type { CampSettings, MapSettings } from './settings';
-import type { Building } from './state';
-
-interface Spot {
-  readonly x: number;
-  readonly y: number;
-}
+import type { Building, Position } from './state';
 
 /**
  * Found the Camp of a new People: choose its place, turn it a random way,
@@ -21,8 +16,8 @@ export function foundCamp(
   settings: CampSettings,
   map: MapSettings,
   grid: Grid,
-  trees: readonly Spot[],
-  berryBushes: readonly Spot[],
+  trees: readonly Position[],
+  berryBushes: readonly Position[],
   random: Random,
 ): Building | null {
   const site = chooseCampSite(settings, map, grid, trees, berryBushes, random);
@@ -59,10 +54,10 @@ function chooseCampSite(
   settings: CampSettings,
   map: MapSettings,
   grid: Grid,
-  trees: readonly Spot[],
-  berryBushes: readonly Spot[],
+  trees: readonly Position[],
+  berryBushes: readonly Position[],
   random: Random,
-): Spot | null {
+): Position | null {
   const { size } = grid;
   const margin = Math.ceil(settings.clearingRadius) + 1;
   if (size <= 2 * margin) return null;
@@ -70,7 +65,7 @@ function chooseCampSite(
   const plants = new PlantCells(grid, trees, berryBushes);
   const reach = new WalkingReach(grid, settings.reach);
 
-  let best: Spot | null = null;
+  let best: Position | null = null;
   let bestScore = -Infinity;
   for (let site = 0; site < settings.sitesTried; site++) {
     const x = margin + random.next() * (size - 2 * margin);
@@ -131,7 +126,7 @@ const BERRY_BUSH = 2;
 class PlantCells {
   readonly kind: Uint8Array;
 
-  constructor(grid: Grid, trees: readonly Spot[], berryBushes: readonly Spot[]) {
+  constructor(grid: Grid, trees: readonly Position[], berryBushes: readonly Position[]) {
     this.kind = new Uint8Array(grid.size * grid.size);
     for (const tree of trees) this.kind[Math.floor(tree.y) * grid.size + Math.floor(tree.x)] = TREE;
     for (const bush of berryBushes) this.kind[Math.floor(bush.y) * grid.size + Math.floor(bush.x)] = BERRY_BUSH;

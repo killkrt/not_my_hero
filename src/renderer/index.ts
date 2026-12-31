@@ -5,11 +5,10 @@
  * Simulation ground positions (x, y) map to Three.js (x, z); height is Three.js y.
  */
 import * as THREE from 'three';
-import type { WorldState } from '../simulation';
+import type { Position, WorldState } from '../simulation';
 import { createBrushCursorLayer } from './brushCursor';
 import type { BrushCursor } from './brushCursor';
 import { pickGround } from './groundPick';
-import type { GroundPoint } from './groundPick';
 import { createBuildingsLayer } from './buildings';
 import { createLighting } from './lighting';
 import { createPlantsLayer } from './plants';
@@ -20,7 +19,6 @@ import { createZonesLayer } from './zonesLayer';
 import { createVillagersLayer } from './villagers';
 
 export type { BrushCursor } from './brushCursor';
-export type { GroundPoint } from './groundPick';
 export type { CameraView, WorldPoint } from './view';
 export { zoneColors } from './zonesLayer';
 
@@ -37,7 +35,7 @@ export interface Renderer {
    * The point of the ground (or of the water) under a point of the page, as
    * seen in the frame drawn last. `null` where the page shows no ground.
    */
-  groundPointAt(clientX: number, clientY: number): GroundPoint | null;
+  groundPointAt(clientX: number, clientY: number): Position | null;
   /** Show the brush cursor on the ground from the next frame on, or hide it with `null`. */
   showBrushCursor(cursor: BrushCursor | null): void;
 }

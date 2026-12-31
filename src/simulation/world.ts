@@ -2,7 +2,7 @@ import { Build } from './build';
 import { Bushes } from './bushes';
 import { foundCamp } from './camp';
 import { createClock } from './clock';
-import { Construction } from './construction';
+import { Construction, isHut } from './construction';
 import { createGrid } from './grid';
 import { Haul } from './haul';
 import { Homes } from './homes';
@@ -96,8 +96,8 @@ export function createWorld(seed: number, settings: DeepPartial<Settings> = {}):
       harvests,
       buildings,
       (building) => {
-        if (building.type === 'home') homes.open(building);
-        else jobs.open(building);
+        if (isHut(building)) jobs.open(building);
+        else homes.open(building);
       },
       (footprint) => villagers.makeWay(footprint),
     );

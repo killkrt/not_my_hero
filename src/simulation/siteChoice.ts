@@ -4,7 +4,7 @@ import { plantsInReach } from './harvest';
 import type { Harvest, Plant } from './harvest';
 import type { Random } from './random';
 import type { BuildingSettings, ConstructionSettings, SitePreferences, TrailSettings } from './settings';
-import type { Building } from './state';
+import type { Building, Position } from './state';
 import { zoneCodes } from './zones';
 import type { WritableZoneField, ZoneType } from './zones';
 
@@ -60,7 +60,7 @@ export class SiteChooser {
     private readonly camp: Building,
     private readonly buildings: readonly Building[],
     /** The trees and berry bushes there are now: nothing is built on top of them. */
-    private readonly plants: () => readonly (readonly { readonly x: number; readonly y: number }[])[],
+    private readonly plants: () => readonly (readonly Position[])[],
     private readonly random: Random,
   ) {}
 
@@ -167,7 +167,7 @@ export class SiteChooser {
   }
 
   /** Which way to turn a Building: along the slope's level line where the ground is steep, any way where it is flat. */
-  private pickAxis(x: number, y: number, probe: number): { x: number; y: number } {
+  private pickAxis(x: number, y: number, probe: number): Position {
     const { grid, random } = this;
     const { levelSlope } = this.settings;
     const heightAt = (px: number, py: number) => grid.heights[cellAt(grid, px, py)];
@@ -236,7 +236,7 @@ function halfDiagonal(width: number, depth: number): number {
   return Math.sqrt(width * width + depth * depth) / 2;
 }
 
-function metresBetween(a: { readonly x: number; readonly y: number }, b: { readonly x: number; readonly y: number }): number {
+function metresBetween(a: Position, b: Position): number {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   return Math.sqrt(dx * dx + dy * dy);

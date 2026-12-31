@@ -6,24 +6,18 @@ import { paceOf, passNeeds } from './needs';
 import type { Path, Pathfinder } from './pathfinding';
 import type { Random } from './random';
 import type { NeedSettings, VillagerSettings } from './settings';
-import type { Building, Villager } from './state';
+import type { Building, Position, Villager } from './state';
 import type { TrailField } from './trails';
 
 /** A Villager as the Simulation itself sees it: the same facts, but writable. */
 export type MutableVillager = { -readonly [K in keyof Villager]: Villager[K] };
-
-/** Somewhere to go: a Building, or a plant. */
-interface Place {
-  readonly x: number;
-  readonly y: number;
-}
 
 /** What the Simulation keeps about a Villager and the state does not show. */
 export interface Errand {
   /** What the Villager did at the step before. */
   activity: Activity | null;
   /** The Building or the plant the route in `path` leads to, or null when it leads elsewhere. */
-  destination: Place | null;
+  destination: Position | null;
   /** The route being walked, or null when the Villager stands still. */
   path: Path | null;
   /** Where in `path` the next waypoint is. */
@@ -41,7 +35,7 @@ export interface Walker {
    */
   goBeside(villager: MutableVillager, errand: Errand, building: Building): boolean;
   /** The same for something without a footprint, such as a tree. */
-  goNear(villager: MutableVillager, errand: Errand, place: Place): boolean;
+  goNear(villager: MutableVillager, errand: Errand, place: Position): boolean;
 }
 
 /**
@@ -174,12 +168,12 @@ export class Villagers implements Walker {
     return this.goWithin(villager, errand, building, Math.sqrt(width * width + depth * depth) / 2 + this.settings.besideDistance);
   }
 
-  goNear(villager: MutableVillager, errand: Errand, place: Place): boolean {
+  goNear(villager: MutableVillager, errand: Errand, place: Position): boolean {
     return this.goWithin(villager, errand, place, this.settings.besideDistance);
   }
 
   /** Walk for one step towards a spot at most `radius` metres from a place. Returns true when the Villager is there. */
-  private goWithin(villager: MutableVillager, errand: Errand, place: Place, radius: number): boolean {
+  private goWithin(villager: MutableVillager, errand: Errand, place: Position, radius: number): boolean {
     if (errand.path && errand.destination === place) {
       this.walk(villager, errand);
       return false;
@@ -274,8 +268,8 @@ export class Villagers implements Walker {
     x: number,
     y: number,
     radius: number,
-    from: { readonly x: number; readonly y: number },
-  ): { x: number; y: number } | null {
+    from: Position,
+  ): Position | null {
     const { grid, random } = this;
     const landmass = grid.landmass[cellAt(grid, from.x, from.y)];
     for (let attempt = 0; attempt < this.settings.spotsTried; attempt++) {

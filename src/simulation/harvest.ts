@@ -1,13 +1,11 @@
 import { cellAt } from './grid';
 import type { Grid } from './grid';
 import { WalkingReach } from './reach';
-import type { Resource } from './state';
+import type { Position, Resource } from './state';
 
 /** Something that grows at one place: a tree or a berry bush. */
-export interface Plant {
+export interface Plant extends Position {
   readonly id: number;
-  readonly x: number;
-  readonly y: number;
 }
 
 /** What the workers of a hut gather: one kind of Plant, and the Resource it gives. */
@@ -28,7 +26,7 @@ export interface Harvest {
  */
 export function plantsInReach(
   grid: Grid,
-  centre: { readonly x: number; readonly y: number },
+  centre: Position,
   radius: number,
   plants: readonly Plant[],
 ): Plant[] {

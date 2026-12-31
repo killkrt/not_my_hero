@@ -1,4 +1,5 @@
 import type { Construction, HutType } from './construction';
+import { Cooldown } from './cooldown';
 import type { Jobs } from './jobs';
 import type { Shortages } from './shortages';
 import type { Clock } from './state';
@@ -9,16 +10,17 @@ const hutTypes = Object.keys(everyHutType) as readonly HutType[];
 
 /** The huts of a People: when a new one is started. */
 export class Huts {
-  /** Steps until the Villagers may look for a spot again. */
-  private stepsToNextStart = 0;
+  private readonly cooldown: Cooldown;
 
   constructor(
     private readonly shortages: Shortages,
     private readonly construction: Construction,
     private readonly jobs: Jobs,
     private readonly clock: Clock,
-    private readonly stepsBetweenStarts: number,
-  ) {}
+    stepsBetweenStarts: number,
+  ) {
+    this.cooldown = new Cooldown(stepsBetweenStarts);
+  }
 
   /**
    * Let the Villagers start a hut against the most urgent shortage that a Zone
@@ -27,16 +29,13 @@ export class Huts {
    */
   advance(): void {
     this.freeTheFirstWoodcuttersHut();
-    if (this.stepsToNextStart > 0) {
-      this.stepsToNextStart -= 1;
-      return;
-    }
+    if (!this.cooldown.passStep()) return;
     if (this.clock.isNight) return;
     const wanted = hutTypes.filter(
       (type) => this.shortages.urgencyOf(type) > 0 && !this.hasRoom(type) && this.jobs.hasTakers(type),
     );
     if (wanted.length === 0) return;
-    this.stepsToNextStart = this.stepsBetweenStarts;
+    this.cooldown.restart();
     wanted.sort((a, b) => this.shortages.urgencyOf(b) - this.shortages.urgencyOf(a));
     for (const type of wanted) if (this.construction.start(type)) return;
   }
@@ -49,7 +48,7 @@ export class Huts {
     const { construction, shortages } = this;
     const site = construction.sites.find(({ type }) => type === 'woodcuttersHut');
     if (!site || construction.hasFinished('woodcuttersHut')) return;
-    if (shortages.woodAtHand() < site.woodCost - site.resources.wood) site.woodCost = site.resources.wood;
+    if (shortages.woodAtHand() < site.woodCost - site.resources.wood) construction.forgoMissingWood(site);
   }
 
   /** Whether a hut of this type is under construction or still has a free Job place. */

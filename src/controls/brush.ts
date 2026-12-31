@@ -1,5 +1,5 @@
-import type { BrushCursor, GroundPoint } from '../renderer';
-import type { Intervention } from '../simulation';
+import type { BrushCursor } from '../renderer';
+import type { Intervention, Position } from '../simulation';
 import { BRUSH_LARGER_KEY, BRUSH_SMALLER_KEY, brushToolColors, brushToolKeys, createBrushBar } from './brushBar';
 import type { BrushTool } from './brushBar';
 import { followButton, isGameKey } from './input';
@@ -36,7 +36,7 @@ export interface BrushOptions {
   /** Submit an Intervention to the Simulation. */
   readonly submit: (intervention: Intervention) => void;
   /** The ground point shown at a point of the page, or `null` if there is none. */
-  readonly groundPointAt: (clientX: number, clientY: number) => GroundPoint | null;
+  readonly groundPointAt: (clientX: number, clientY: number) => Position | null;
   /** Show the brush cursor on the ground, or hide it with `null`. */
   readonly showCursor: (cursor: BrushCursor | null) => void;
 }
@@ -68,7 +68,7 @@ interface PagePoint {
 /** A place the stroke went through: where on the page, and where on the ground. */
 interface Touch {
   readonly page: PagePoint;
-  readonly ground: GroundPoint;
+  readonly ground: Position;
 }
 
 export function createBrushControls(options: BrushOptions): BrushControls {
@@ -108,7 +108,7 @@ export function createBrushControls(options: BrushOptions): BrushControls {
     refresh();
   }
 
-  function stamp(ground: GroundPoint): void {
+  function stamp(ground: Position): void {
     if (tool === null) return;
     if (tool === 'eraser') submit({ kind: 'eraseZone', x: ground.x, y: ground.y, radius });
     else submit({ kind: 'paintZone', x: ground.x, y: ground.y, radius, zoneType: tool });

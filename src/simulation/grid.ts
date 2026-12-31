@@ -1,5 +1,6 @@
 import type { Random } from './random';
 import type { MapSettings } from './settings';
+import type { Position } from './state';
 
 /**
  * The hidden grid (ADR 0001): the per-cell fields under the free-form world.
@@ -130,9 +131,7 @@ export function nearestWalkableCell(grid: Grid, x: number, y: number): number | 
  * of length 1, so a footprint can be turned any way without trigonometry (which
  * is not the same on every machine); `rotationOf` gives the matching angle.
  */
-export interface Footprint {
-  readonly x: number;
-  readonly y: number;
+export interface Footprint extends Position {
   readonly width: number;
   readonly depth: number;
   readonly axisX: number;
@@ -140,7 +139,7 @@ export interface Footprint {
 }
 
 /** A random direction of length 1. No trigonometry, so it is the same on every machine. */
-export function pickDirection(random: Random): { x: number; y: number } {
+export function pickDirection(random: Random): Position {
   for (;;) {
     const x = random.next() * 2 - 1;
     const y = random.next() * 2 - 1;

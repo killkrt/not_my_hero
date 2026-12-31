@@ -1,12 +1,11 @@
 import type { Activity, Exertion } from './activities';
-import type { HutType } from './construction';
+import type { Hut, HutType } from './construction';
 import { plantsInReach } from './harvest';
 import type { Harvest, Plant } from './harvest';
 import type { Grid } from './grid';
 import type { Jobs } from './jobs';
 import { paceOf } from './needs';
 import type { BuildingsSettings, JobSettings, NeedSettings } from './settings';
-import type { Building } from './state';
 import { putResource } from './stock';
 import type { Errand, MutableVillager, Walker } from './villagers';
 
@@ -32,7 +31,7 @@ export class Work implements Activity {
   /** How many Villagers work at a plant or are on the way to it. A tree has work for one, a berry bush for several. */
   private readonly claims = new Map<Plant, number>();
   /** The plants within the work radius of each hut, the nearest first. */
-  private readonly plantsOfHut = new Map<Building, readonly Plant[]>();
+  private readonly plantsOfHut = new Map<Hut, readonly Plant[]>();
 
   constructor(
     private readonly settings: JobSettings,
@@ -56,7 +55,7 @@ export class Work implements Activity {
   act(villager: MutableVillager, errand: Errand): Exertion {
     const hut = this.jobs.hutOf(villager);
     if (!hut) return 'awake';
-    const harvest = this.harvests[hut.type as HutType];
+    const harvest = this.harvests[hut.type];
     const progress = this.progressOf(villager);
     if (progress.isLoaded) {
       if (this.walker.goBeside(villager, errand, hut)) {
@@ -94,17 +93,17 @@ export class Work implements Activity {
     return progress;
   }
 
-  private claimPlant(hut: Building, progress: Progress): Plant | null {
+  private claimPlant(hut: Hut, progress: Progress): Plant | null {
     const plant = this.findPlant(hut);
     if (!plant) return null;
     this.claims.set(plant, this.claimsOn(plant) + 1);
-    progress.secondsLeft = this.buildings[hut.type as HutType].gatherSeconds;
+    progress.secondsLeft = this.buildings[hut.type].gatherSeconds;
     return plant;
   }
 
   /** The nearest plant of a hut that has something to give that nobody has claimed. */
-  private findPlant(hut: Building): Plant | null {
-    const type = hut.type as HutType;
+  private findPlant(hut: Hut): Plant | null {
+    const { type } = hut;
     let plants = this.plantsOfHut.get(hut);
     if (!plants) {
       plants = plantsInReach(this.grid, hut, this.buildings[type].workRadius, this.harvests[type].plants);

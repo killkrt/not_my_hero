@@ -6,14 +6,27 @@ import type { Gathering, SiteChooser } from './siteChoice';
 import type { Building, BuildingType, ResourceCounts } from './state';
 import type { ZoneType } from './zones';
 
-/** A Building as the Simulation itself sees it: the same facts, but writable. */
-export type MutableBuilding = { -readonly [K in keyof Building]: Building[K] };
-
 /** The Building types that Villagers build. The Camp is there from the start. */
 export type BuildableType = Exclude<BuildingType, 'camp'>;
 
 /** The Building types that offer Jobs, each of them the answer to one shortage. */
 export type HutType = Exclude<BuildableType, 'home'>;
+
+/** A Building with Job places. */
+export interface Hut extends Building {
+  readonly type: HutType;
+}
+
+export function isHut(building: Building): building is Hut {
+  return building.type !== 'camp' && building.type !== 'home';
+}
+
+type Writable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** A Building Site as the Simulation itself sees it: the same facts, but writable. Finished, it is the Building itself. */
+export interface BuildingSite extends Writable<Building> {
+  readonly type: BuildableType;
+}
 
 /** The Zone Type each Building type needs under it. */
 const zoneTypeFor: Readonly<Record<BuildableType, ZoneType>> = {
@@ -25,7 +38,7 @@ const zoneTypeFor: Readonly<Record<BuildableType, ZoneType>> = {
 /** Everything the People has started to build and not finished yet, and the rules to get there. */
 export class Construction {
   /** The Building Sites, the oldest first. */
-  readonly sites: MutableBuilding[] = [];
+  readonly sites: BuildingSite[] = [];
 
   constructor(
     private readonly types: BuildingsSettings,
@@ -46,7 +59,7 @@ export class Construction {
     const settings = this.types[type];
     const footprint = this.siteChooser.choose(settings, zoneTypeFor[type], this.gatheringOf(type));
     if (!footprint) return null;
-    const site: MutableBuilding = {
+    const site: BuildingSite = {
       id: this.buildings.length,
       type,
       ...placeOf(footprint),
@@ -76,16 +89,21 @@ export class Construction {
   }
 
   /** Put some work into a Building Site that has all its Wood: what one Villager does in `seconds` at normal pace. */
-  work(site: MutableBuilding, seconds: number): void {
+  work(site: BuildingSite, seconds: number): void {
     if (site.progress >= 1) return;
-    const { workSeconds } = this.types[site.type as BuildableType];
+    const { workSeconds } = this.types[site.type];
     const progress = workSeconds > 0 ? site.progress + seconds / workSeconds : 1;
     // Many small steps never add up to exactly 1: what is left of the last one is not worth another.
     site.progress = progress > 1 - 1e-6 ? 1 : progress;
     if (site.progress === 1) this.finish(site);
   }
 
-  private finish(site: MutableBuilding): void {
+  /** Let a Building Site do with the Wood it has got so far: it takes no more. */
+  forgoMissingWood(site: BuildingSite): void {
+    site.woodCost = site.resources.wood;
+  }
+
+  private finish(site: BuildingSite): void {
     site.resources = emptyStock();
     this.sites.splice(this.sites.indexOf(site), 1);
     this.onFinished(site);

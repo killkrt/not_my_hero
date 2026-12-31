@@ -1,5 +1,5 @@
 import type { Activity, Exertion } from './activities';
-import type { HutType } from './construction';
+import type { Hut } from './construction';
 import type { ConstructionSettings } from './settings';
 import type { Shortages } from './shortages';
 import type { Building, Resource } from './state';
@@ -43,7 +43,7 @@ export class Haul implements Activity {
     private readonly shortages: Shortages,
     private readonly camp: Building,
     /** The finished huts. */
-    private readonly huts: readonly Building[],
+    private readonly huts: readonly Hut[],
     private readonly walker: Walker,
   ) {}
 
@@ -141,7 +141,7 @@ export class Haul implements Activity {
     let highestUrgency = 0;
     let mostWaiting = 0;
     for (const hut of this.huts) {
-      const urgency = this.shortages.urgencyOf(hut.type as HutType);
+      const urgency = this.shortages.urgencyOf(hut.type);
       for (const resource of hutResources) {
         const waiting = this.unclaimedAt(hut, resource);
         if (waiting < 1 || urgency < highestUrgency || (urgency === highestUrgency && waiting <= mostWaiting)) continue;

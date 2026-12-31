@@ -1,4 +1,5 @@
 import type { Harvest, Plant } from './harvest';
+import { Regrowth } from './regrowth';
 import type { PlantSettings } from './settings';
 import type { BerryBush } from './state';
 
@@ -14,15 +15,12 @@ export class Bushes implements Harvest {
   readonly plants: readonly MutableBush[];
   /** The same bushes as `plants`, but a new list each time the Berries on one of them change. */
   current: readonly BerryBush[];
-  /** The empty bushes and the step each will be full at, the first to be full first. */
-  private readonly refilling: { readonly bush: MutableBush; readonly fullAt: number }[] = [];
+  private readonly regrowth: Regrowth<MutableBush>;
   private readonly berriesPerBush: number;
-  private readonly stepsToRefill: number;
-  private step = 0;
 
   constructor(places: readonly Plant[], settings: PlantSettings, stepSeconds: number) {
     this.berriesPerBush = settings.berriesPerBush;
-    this.stepsToRefill = Math.max(1, Math.round(settings.bushRefillSeconds / stepSeconds));
+    this.regrowth = new Regrowth(settings.bushRefillSeconds, stepSeconds);
     this.plants = places.map(({ id, x, y }) => ({ id, x, y, berries: settings.berriesPerBush }));
     this.current = this.plants;
   }
@@ -33,17 +31,15 @@ export class Bushes implements Harvest {
 
   take(bush: MutableBush): void {
     bush.berries -= 1;
-    if (bush.berries < 1) this.refilling.push({ bush, fullAt: this.step + this.stepsToRefill });
+    if (bush.berries < 1) this.regrowth.begin(bush);
     this.current = [...this.plants];
   }
 
   /** Let the empty bushes grow new Berries for one step. */
   advance(): void {
-    this.step += 1;
-    let count = 0;
-    while (count < this.refilling.length && this.refilling[count].fullAt <= this.step) count += 1;
-    if (count === 0) return;
-    for (const { bush } of this.refilling.splice(0, count)) bush.berries = this.berriesPerBush;
+    const full = this.regrowth.advance();
+    if (full.length === 0) return;
+    for (const bush of full) bush.berries = this.berriesPerBush;
     this.current = [...this.plants];
   }
 }
