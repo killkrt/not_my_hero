@@ -1,25 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorld, terrainHeightAt } from '../src/simulation';
-import type { Building, Terrain, World, WorldState } from '../src/simulation';
-
-function campOf(state: WorldState): Building {
-  const camp = state.buildings.find((building) => building.type === 'camp');
-  if (!camp) throw new Error('this world has no Camp');
-  return camp;
-}
-
-function isWater(terrain: Terrain, cx: number, cy: number): boolean {
-  return terrain.heights[cy * terrain.size + cx] < terrain.waterLevel;
-}
-
-/** Whether a free position is inside the rectangle a Building stands on. */
-function isInsideFootprint(building: Building, x: number, y: number): boolean {
-  const dx = x - building.x;
-  const dy = y - building.y;
-  const along = dx * Math.cos(building.rotation) + dy * Math.sin(building.rotation);
-  const across = -dx * Math.sin(building.rotation) + dy * Math.cos(building.rotation);
-  return Math.abs(along) <= building.width / 2 && Math.abs(across) <= building.depth / 2;
-}
+import type { Terrain, World } from '../src/simulation';
+import { campOf, isInsideFootprint, isWater } from './helpers';
 
 function waterCellsWithin(terrain: Terrain, x: number, y: number, radius: number): number {
   let count = 0;

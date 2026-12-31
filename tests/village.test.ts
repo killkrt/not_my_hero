@@ -1,24 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../src/simulation';
 import type { Building, World, WorldState } from '../src/simulation';
+import { campOf, metresBetween } from './helpers';
+import type { Position } from './helpers';
 
 /** Steps of 0.1 s in a Day of 240 s. */
 const STEPS_PER_DAY = 2400;
-
-interface Position {
-  readonly x: number;
-  readonly y: number;
-}
-
-function campOf(state: WorldState): Building {
-  const camp = state.buildings.find((building) => building.type === 'camp');
-  if (!camp) throw new Error('this world has no Camp');
-  return camp;
-}
-
-function metresBetween(a: Position, b: Position): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
 
 function countAround(plants: readonly Position[], centre: Position, radius: number): number {
   return plants.filter((plant) => metresBetween(plant, centre) <= radius).length;
@@ -104,7 +91,7 @@ function areLinkedByTrail({ terrain, trails }: WorldState, from: Building, to: B
 
 describe('a village left alone with one Housing Zone and one Foraging Zone', () => {
   it.each([1, 2, 3, 5, 7, 8, 10, 15, 19, 23])(
-    'has houses, workers, stores and Trails after ten Days, and nobody ever starves (seed %i)',
+    'has Homes, workers, stores and Trails after ten Days, and nobody ever starves (seed %i)',
     (seed) => {
       const world = createWorld(seed);
       const { state } = world;

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld, terrainHeightAt } from '../src/simulation';
 import type { Terrain } from '../src/simulation';
-
-/** A cell is water when its height is below the fixed water level (spec, user story 5). */
-function isWater(terrain: Terrain, cx: number, cy: number): boolean {
-  return terrain.heights[cy * terrain.size + cx] < terrain.waterLevel;
-}
+import { isWater } from './helpers';
 
 function waterShare(terrain: Terrain): number {
   let water = 0;

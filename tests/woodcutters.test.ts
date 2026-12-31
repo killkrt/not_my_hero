@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld, zoneTypeAt } from '../src/simulation';
-import type { Building, World, WorldState, ZoneType } from '../src/simulation';
+import type { Building, WorldState } from '../src/simulation';
+import { advance, advanceUntil, campOf, cellsWithinWalk, distanceTo, metresBetween, noNeeds, noNight, paint, smallMap, workersOf } from './helpers';
 
-/** A small map, with 0.1 s per step. With seed 5 there is a wood close to the Camp. */
-const smallMap = { size: 256 } as const;
-const noNight = { dayLengthSeconds: 240, nightLengthSeconds: 0 } as const;
-const noNeeds = { startingLevelMax: 0, hungerPerSecond: 0, tirednessPerSecond: 0 } as const;
-
-function campOf(state: WorldState): Building {
-  const camp = state.buildings.find((building) => building.type === 'camp');
-  if (!camp) throw new Error('this world has no Camp');
-  return camp;
-}
+// With seed 5 there is a wood close to the Camp of the small map.
 
 /** Every woodcutter's hut, finished or not. */
 function hutsOf(state: WorldState): Building[] {
@@ -20,25 +12,6 @@ function hutsOf(state: WorldState): Building[] {
 
 function finishedHutsOf(state: WorldState): Building[] {
   return hutsOf(state).filter((hut) => hut.progress === 1);
-}
-
-function advance(world: World, steps: number): void {
-  for (let step = 0; step < steps; step++) world.advance();
-}
-
-/** Advance until something is true. Fails when it takes more than `maxSteps`. */
-function advanceUntil(world: World, maxSteps: number, isDone: () => boolean): void {
-  for (let step = 0; step < maxSteps; step++) {
-    if (isDone()) return;
-    world.advance();
-  }
-  if (!isDone()) throw new Error(`still waiting after ${maxSteps} steps`);
-}
-
-/** Paint a Zone centred `east` and `south` metres from the Camp. */
-function paint(world: World, zoneType: ZoneType, radius: number, east = 0, south = 0): void {
-  const camp = campOf(world.state);
-  world.submit({ kind: 'paintZone', x: camp.x + east, y: camp.y + south, radius, zoneType });
 }
 
 describe("where a woodcutter's hut is started", () => {
@@ -132,11 +105,6 @@ describe("the spot of a woodcutter's hut", () => {
   });
 });
 
-/** The Villagers whose Job is in a hut. */
-function workersOf(state: WorldState, hut: Building) {
-  return state.villagers.filter((villager) => villager.job === hut.id);
-}
-
 describe('the Jobs of a hut', () => {
   it('are taken by Villagers without one as soon as it is finished, and kept', () => {
     const world = createWorld(5, {
@@ -203,22 +171,6 @@ describe('the Jobs of a hut', () => {
     expect(started).toBeGreaterThan(2);
   });
 });
-
-/** How far a position is from the edge of a Building's footprint, in metres. 0 when inside. */
-function distanceTo(building: Building, { x, y }: { x: number; y: number }): number {
-  const dx = x - building.x;
-  const dy = y - building.y;
-  const along = dx * Math.cos(building.rotation) + dy * Math.sin(building.rotation);
-  const across = -dx * Math.sin(building.rotation) + dy * Math.cos(building.rotation);
-  return Math.hypot(
-    Math.max(Math.abs(along) - building.width / 2, 0),
-    Math.max(Math.abs(across) - building.depth / 2, 0),
-  );
-}
-
-function metresBetween(a: { x: number; y: number }, b: { x: number; y: number }): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
 
 /** All the Wood of the People: in its Buildings and in the hands of its Villagers. */
 function woodOf(state: WorldState): number {
@@ -479,18 +431,33 @@ describe("the Building Site of a woodcutter's hut", () => {
       camp: { startingWood: 24 },
       villagers: { startingCount: 30 },
       buildings: { home: { woodCost: 10, workSeconds: 20 }, woodcuttersHut: { woodCost: 8, workSeconds: 20 } },
+      construction: { secondsBetweenStarts: 0.1 },
     });
     const { state } = world;
     const camp = campOf(state);
+    const homes = () => state.buildings.filter((building) => building.type === 'home');
+    /** Units of Wood that have left the Camp. */
+    const woodGone = () => 24 - camp.resources.wood;
+    const woodInHomes = () => homes().reduce((sum, home) => sum + (home.progress === 1 ? 10 : home.resources.wood), 0);
     paint(world, 'housing', 25, 0, 25);
     // Long enough for every unit to be spoken for, too short for all of them to have left.
-    advanceUntil(world, 200, () => camp.resources.wood <= 12);
-    const homesAtFirst = state.buildings.filter((building) => building.type === 'home');
+    advanceUntil(world, 200, () => camp.resources.wood <= 16);
+    const homesAtFirst = homes();
     expect(homesAtFirst.length).toBeGreaterThan(2);
     paint(world, 'foraging', 60);
+    advanceUntil(world, 100, () => hutsOf(state).length > 0);
+    const [hut] = hutsOf(state);
+    const goneBefore = woodGone();
+    expect(camp.resources.wood).toBeGreaterThanOrEqual(8);
 
-    // All that is left was claimed for the Homes, but 8 units go to the hut instead.
-    advanceUntil(world, 3000, () => finishedHutsOf(state).length > 0);
+    // All that is left was claimed for the Homes, but the next 8 units go to the hut instead.
+    advanceUntil(world, 3000, () => {
+      expect(woodInHomes()).toBeLessThanOrEqual(goneBefore);
+      return hut.resources.wood === 8;
+    });
+    // It got them because it came first, not because it cost less.
+    expect(hut.woodCost).toBe(8);
+    advanceUntil(world, 3000, () => hut.progress === 1);
 
     // With woodcutters at work, the Homes get theirs in the end.
     expect(homesAtFirst.some((home) => home.progress < 1)).toBe(true);
@@ -683,27 +650,6 @@ describe('Villagers with a Job', () => {
     expect(stepsPerTree(1) / 200).toBeCloseTo(1, 1);
   });
 });
-
-/** Every cell that can be walked to from a position without going further than `radius` metres from `centre`. */
-function cellsWithinWalk(state: WorldState, from: { x: number; y: number }, centre: Building, radius: number): Set<number> {
-  const { size } = state.terrain;
-  const start = Math.floor(from.y) * size + Math.floor(from.x);
-  const reached = new Set([start]);
-  const frontier = [start];
-  while (frontier.length > 0) {
-    const cell = frontier.pop()!;
-    const cx = cell % size;
-    const cy = Math.floor(cell / size);
-    for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
-      const next = ny * size + nx;
-      if (nx < 0 || ny < 0 || nx >= size || ny >= size || state.walkBlocked[next] || reached.has(next)) continue;
-      if (metresBetween(centre, { x: nx + 0.5, y: ny + 0.5 }) > radius) continue;
-      reached.add(next);
-      frontier.push(next);
-    }
-  }
-  return reached;
-}
 
 describe('trees that stand behind the water', () => {
   it.each([40, 102, 215])('are left alone, and the woodcutters go on with the others (seed %i)', (seed) => {

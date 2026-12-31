@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld, zoneTypeAt } from '../src/simulation';
-import type { Building, BuildingType, World, WorldState, ZoneType } from '../src/simulation';
+import type { Building, BuildingType, WorldState } from '../src/simulation';
+import { advance, advanceUntil, campOf, cellsWithinWalk, distanceTo, metresBetween, noNeeds, noNight, paint, smallMap, workersOf } from './helpers';
 
-/** A small map, with 0.1 s per step. With seed 5 there are a wood and some berry bushes close to the Camp. */
-const smallMap = { size: 256 } as const;
-const noNight = { dayLengthSeconds: 240, nightLengthSeconds: 0 } as const;
-const noNeeds = { startingLevelMax: 0, hungerPerSecond: 0, tirednessPerSecond: 0 } as const;
-
-function campOf(state: WorldState): Building {
-  const camp = state.buildings.find((building) => building.type === 'camp');
-  if (!camp) throw new Error('this world has no Camp');
-  return camp;
-}
+// With seed 5 there are a wood and some berry bushes close to the Camp of the small map.
 
 /** Every Building of a type, finished or not. */
 function allOf(state: WorldState, type: BuildingType): Building[] {
@@ -25,25 +17,6 @@ function hutsOf(state: WorldState): Building[] {
 
 function finishedHutsOf(state: WorldState): Building[] {
   return hutsOf(state).filter((hut) => hut.progress === 1);
-}
-
-function advance(world: World, steps: number): void {
-  for (let step = 0; step < steps; step++) world.advance();
-}
-
-/** Advance until something is true. Fails when it takes more than `maxSteps`. */
-function advanceUntil(world: World, maxSteps: number, isDone: () => boolean): void {
-  for (let step = 0; step < maxSteps; step++) {
-    if (isDone()) return;
-    world.advance();
-  }
-  if (!isDone()) throw new Error(`still waiting after ${maxSteps} steps`);
-}
-
-/** Paint a Zone centred `east` and `south` metres from the Camp. */
-function paint(world: World, zoneType: ZoneType, radius: number, east = 0, south = 0): void {
-  const camp = campOf(world.state);
-  world.submit({ kind: 'paintZone', x: camp.x + east, y: camp.y + south, radius, zoneType });
 }
 
 describe("where a gatherer's hut is started", () => {
@@ -88,27 +61,6 @@ describe("where a gatherer's hut is started", () => {
     expect(isStarted(30, 11)).toBe(true);
   });
 });
-
-/** The Villagers whose Job is in a hut. */
-function workersOf(state: WorldState, hut: Building) {
-  return state.villagers.filter((villager) => villager.job === hut.id);
-}
-
-/** How far a position is from the edge of a Building's footprint, in metres. 0 when inside. */
-function distanceTo(building: Building, { x, y }: { x: number; y: number }): number {
-  const dx = x - building.x;
-  const dy = y - building.y;
-  const along = dx * Math.cos(building.rotation) + dy * Math.sin(building.rotation);
-  const across = -dx * Math.sin(building.rotation) + dy * Math.cos(building.rotation);
-  return Math.hypot(
-    Math.max(Math.abs(along) - building.width / 2, 0),
-    Math.max(Math.abs(across) - building.depth / 2, 0),
-  );
-}
-
-function metresBetween(a: { x: number; y: number }, b: { x: number; y: number }): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
 
 /** All the Berries that were picked and not eaten yet: in the Buildings and in the hands of the Villagers. */
 function berriesOf(state: WorldState): number {
@@ -276,27 +228,6 @@ describe("the spot of a gatherer's hut", () => {
     expect(total(3)).toBeLessThan(0.7 * total(0));
   });
 });
-
-/** Every cell that can be walked to from a position without going further than `radius` metres from `centre`. */
-function cellsWithinWalk(state: WorldState, from: { x: number; y: number }, centre: Building, radius: number): Set<number> {
-  const { size } = state.terrain;
-  const start = Math.floor(from.y) * size + Math.floor(from.x);
-  const reached = new Set([start]);
-  const frontier = [start];
-  while (frontier.length > 0) {
-    const cell = frontier.pop()!;
-    const cx = cell % size;
-    const cy = Math.floor(cell / size);
-    for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
-      const next = ny * size + nx;
-      if (nx < 0 || ny < 0 || nx >= size || ny >= size || state.walkBlocked[next] || reached.has(next)) continue;
-      if (metresBetween(centre, { x: nx + 0.5, y: ny + 0.5 }) > radius) continue;
-      reached.add(next);
-      frontier.push(next);
-    }
-  }
-  return reached;
-}
 
 describe('berry bushes that stand behind the water', () => {
   it.each([34, 73, 102])('are left alone, and the gatherers go on with the others (seed %i)', (seed) => {

@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../src/simulation';
 import type { Building, Terrain, WorldState } from '../src/simulation';
+import { isWater } from './helpers';
 
 function campOf(state: WorldState): Building {
   const camps = state.buildings.filter((building) => building.type === 'camp');
   expect(camps.length).toBe(1);
   return camps[0];
-}
-
-function isWater(terrain: Terrain, cx: number, cy: number): boolean {
-  return terrain.heights[cy * terrain.size + cx] < terrain.waterLevel;
 }
 
 /**

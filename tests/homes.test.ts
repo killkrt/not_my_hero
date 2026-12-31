@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld, zoneTypeAt } from '../src/simulation';
 import type { Building, World, WorldState } from '../src/simulation';
+import { advance, campOf, distanceTo, isInsideFootprint, noNeeds, noNight, paint, pointsOf, smallMap } from './helpers';
 
-/** A small map, and Days of 60 s with the last 20 s night: 600 steps of 0.1 s each. */
-const smallMap = { size: 256 } as const;
+/** Days of 60 s with the last 20 s night: 600 steps of 0.1 s each. */
 const shortDays = { dayLengthSeconds: 60, nightLengthSeconds: 20 } as const;
-const noNight = { dayLengthSeconds: 240, nightLengthSeconds: 0 } as const;
-const noNeeds = { startingLevelMax: 0, hungerPerSecond: 0, tirednessPerSecond: 0 } as const;
-
-function campOf(state: WorldState): Building {
-  const camp = state.buildings.find((building) => building.type === 'camp');
-  if (!camp) throw new Error('this world has no Camp');
-  return camp;
-}
 
 /** Every Home, finished or not. */
 function homesOf(state: WorldState): Building[] {
@@ -23,56 +15,16 @@ function finishedHomesOf(state: WorldState): Building[] {
   return homesOf(state).filter((home) => home.progress === 1);
 }
 
-function advance(world: World, steps: number): void {
-  for (let step = 0; step < steps; step++) world.advance();
-}
-
 /** Paint a Housing Zone centred `east` and `south` metres from the Camp. */
 function paintHousing(world: World, radius: number, east = 0, south = 0): void {
-  const camp = campOf(world.state);
-  world.submit({ kind: 'paintZone', x: camp.x + east, y: camp.y + south, radius, zoneType: 'housing' });
-}
-
-/** Paint a Foraging Zone centred on the Camp. */
-function paintForaging(world: World, radius: number): void {
-  const camp = campOf(world.state);
-  world.submit({ kind: 'paintZone', x: camp.x, y: camp.y, radius, zoneType: 'foraging' });
-}
-
-/** Points of a Building's footprint, `spacing` metres apart at most, its edges and corners included. */
-function pointsOf(building: Building, spacing = 0.25): { x: number; y: number }[] {
-  const { x, y, width, depth, rotation } = building;
-  const columns = Math.ceil(width / spacing);
-  const rows = Math.ceil(depth / spacing);
-  const points = [];
-  for (let column = 0; column <= columns; column++) {
-    for (let row = 0; row <= rows; row++) {
-      const along = (column / columns - 0.5) * width;
-      const across = (row / rows - 0.5) * depth;
-      points.push({
-        x: x + along * Math.cos(rotation) - across * Math.sin(rotation),
-        y: y + along * Math.sin(rotation) + across * Math.cos(rotation),
-      });
-    }
-  }
-  return points;
-}
-
-/** Whether a free position is inside the rectangle a Building stands on. */
-function isInsideFootprint(building: Building, x: number, y: number): boolean {
-  const dx = x - building.x;
-  const dy = y - building.y;
-  const along = dx * Math.cos(building.rotation) + dy * Math.sin(building.rotation);
-  const across = -dx * Math.sin(building.rotation) + dy * Math.cos(building.rotation);
-  return Math.abs(along) <= building.width / 2 && Math.abs(across) <= building.depth / 2;
+  paint(world, 'housing', radius, east, south);
 }
 
 describe('where Homes are started', () => {
   it('is nowhere when there is no Housing Zone: no Home and no Building Site ever appear', () => {
     const world = createWorld(1, { map: smallMap, clock: shortDays });
     // A Foraging Zone is no permission to build a Home.
-    const camp = campOf(world.state);
-    world.submit({ kind: 'paintZone', x: camp.x + 30, y: camp.y, radius: 20, zoneType: 'foraging' });
+    paint(world, 'foraging', 20, 30, 0);
 
     for (let step = 0; step < 600 * 4; step++) {
       world.advance();
@@ -114,18 +66,6 @@ describe('where Homes are started', () => {
     },
   );
 });
-
-/** How far a Villager is from the edge of a Building's footprint, in metres. 0 when inside. */
-function distanceTo(building: Building, { x, y }: { x: number; y: number }): number {
-  const dx = x - building.x;
-  const dy = y - building.y;
-  const along = dx * Math.cos(building.rotation) + dy * Math.sin(building.rotation);
-  const across = -dx * Math.sin(building.rotation) + dy * Math.cos(building.rotation);
-  return Math.hypot(
-    Math.max(Math.abs(along) - building.width / 2, 0),
-    Math.max(Math.abs(across) - building.depth / 2, 0),
-  );
-}
 
 describe('a Housing Zone across the water', () => {
   it('gets no Building Site: nobody can walk there', () => {
@@ -287,7 +227,7 @@ describe('a Building Site', () => {
     expect(state.villagers.every((villager) => villager.activity === 'idle' && !villager.carrying)).toBe(true);
 
     // Woodcutters bring new Wood once there is a Zone for them. Their Zone leaves the one of the Home alone.
-    paintForaging(world, 60);
+    paint(world, 'foraging', 60);
     paintHousing(world, 12, 25, 0);
     let mostWood = 0;
     for (let step = 0; step < 12_000 && site.progress < 1; step++) {

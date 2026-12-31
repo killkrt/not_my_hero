@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../src/simulation';
 import type { World } from '../src/simulation';
+import { advance } from './helpers';
 
 /** A small map, and short Days: 6 s of game time, the last 2 s night. At 0.1 s per step, a Day is 60 steps. */
 const shortDays = {
@@ -8,10 +9,6 @@ const shortDays = {
   clock: { dayLengthSeconds: 6, nightLengthSeconds: 2 },
 } as const;
 const STEPS_PER_SHORT_DAY = 60;
-
-function advance(world: World, steps: number): void {
-  for (let step = 0; step < steps; step++) world.advance();
-}
 
 describe('the clock', () => {
   it('starts on day 1, at dawn', () => {

@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../src/simulation';
-import type { Building, World, WorldState } from '../src/simulation';
-
-/** A small map, and no night unless a test asks for one: 0.1 s per step. */
-const smallMap = { size: 256 } as const;
-const noNight = { dayLengthSeconds: 240, nightLengthSeconds: 0 } as const;
-
-function campOf(state: WorldState): Building {
-  const camp = state.buildings.find((building) => building.type === 'camp');
-  if (!camp) throw new Error('this world has no Camp');
-  return camp;
-}
-
-function advance(world: World, steps: number): void {
-  for (let step = 0; step < steps; step++) world.advance();
-}
+import type { World, WorldState } from '../src/simulation';
+import { advance, campOf, noNight, smallMap } from './helpers';
 
 /** Metres from a Villager to the centre of the Camp. The Camp is 8 m by 6 m, so within 8 m is right beside it. */
 function distanceToCamp(state: WorldState, villager: { x: number; y: number }): number {
