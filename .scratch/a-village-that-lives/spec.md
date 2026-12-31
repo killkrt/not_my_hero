@@ -1,6 +1,6 @@
 # Milestone 1: A village that lives
 
-Status: ready-for-agent
+Status: resolved
 
 Terms in capitals are defined in `GLOSSARY.md`. The whole-game design is in `docs/game-design.md`; ADRs 0001 to 0004 in `docs/adr/` bind this work.
 

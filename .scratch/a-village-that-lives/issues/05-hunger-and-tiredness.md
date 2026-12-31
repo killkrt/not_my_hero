@@ -8,7 +8,7 @@ Read first: `../spec.md` (sections "Villager decisions", "Starting values", user
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Each Villager has a hunger level and a tiredness level, exposed in the state.
 - [x] Each Villager picks its activity by urgency score: eat, rest, or idle for now. The scoring is built so later tickets can add activities (Job, haul, build).

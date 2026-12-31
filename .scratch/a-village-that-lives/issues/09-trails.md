@@ -6,7 +6,7 @@ Read first: `../spec.md` (section "Movement and Trails", user stories 58 to 60),
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Each Villager adds wear to the cells it walks on; the state exposes the Trail wear field.
 - [x] Wear decays over time; a cell above the threshold counts as a Trail (tested).

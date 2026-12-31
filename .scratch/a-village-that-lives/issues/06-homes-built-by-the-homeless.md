@@ -8,7 +8,7 @@ Read first: `../spec.md` (sections "Construction", "Jobs and logistics", "Villag
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] With a Housing Zone painted and Wood at the Camp, at least one Home stands after two Days (tested).
 - [x] With no Housing Zone, no Home and no Building Site ever appear (tested).

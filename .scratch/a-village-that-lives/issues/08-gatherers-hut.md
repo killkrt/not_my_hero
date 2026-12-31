@@ -6,7 +6,7 @@ Read first: `../spec.md` (sections "Construction", "Jobs and logistics", "Starti
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] With a Foraging Zone painted and a food shortage, a gatherer's hut is built, gets workers, and the Camp's Berries rise over the following Days (tested).
 - [x] No new gatherer's hut starts while one is under construction or has free Job places (tested).

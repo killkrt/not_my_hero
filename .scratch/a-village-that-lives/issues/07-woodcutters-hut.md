@@ -8,7 +8,7 @@ Read first: `../spec.md` (sections "Construction", "Jobs and logistics", "Starti
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] With a Foraging Zone painted and a Wood shortage, a woodcutter's hut is built, gets workers, and the Camp's Wood rises over the following Days (tested).
 - [x] With no Foraging Zone, no hut is ever started (tested).

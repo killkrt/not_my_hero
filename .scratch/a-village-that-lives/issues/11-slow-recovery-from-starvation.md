@@ -6,7 +6,7 @@ Read first: `../spec.md` (sections "Villager decisions", "Construction", user st
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** resolved
 
 A village always recovers: no trial of ticket 10 stayed stuck. But it can take most of a month when every Villager is already starving and the Camp has neither Wood nor Berries. Days until nobody starves any more, eleven seeds, with a Foraging Zone of 90 m around the Camp painted late:
 

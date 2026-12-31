@@ -11,7 +11,7 @@ Read first: `../spec.md` (sections "Jobs and logistics", "Construction", user st
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] When one shortage eases and another grows, Villagers move to the work that answers it, both between huts and between a hut and Laborer (tested).
 - [x] Nobody changes work before one Day in the same work, Laborers included; the length comes from the settings (tested).

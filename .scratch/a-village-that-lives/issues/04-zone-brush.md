@@ -6,7 +6,7 @@ Read first: `../spec.md` (sections "Simulation interface", "Hidden grid", "Rende
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Simulation accepts two Interventions: paint a stroke (centre, radius, Zone Type) and erase a stroke (centre, radius).
 - [x] A paint stroke sets the Zone Type of every land cell within the radius; water cells are never zoned (tested).

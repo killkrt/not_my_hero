@@ -6,7 +6,7 @@ Read first: `../spec.md` (sections "Map generation", "Hidden grid", "Movement an
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every generated map has a Camp on flat, dry land with woods and berry bushes within reach (tested over several seeds).
 - [x] The Camp holds the starting Wood and Berries from the settings.

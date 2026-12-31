@@ -6,7 +6,7 @@ Read first: `../spec.md` (sections "Shape", "Simulation interface", "Hidden grid
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The project runs and builds with TypeScript (strict), Vite, Three.js, Vitest, and npm; one command starts the game, one runs the tests.
 - [x] A world is created from a seed and a settings object; all tuning numbers live in the settings, with defaults.

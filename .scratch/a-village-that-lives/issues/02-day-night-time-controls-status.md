@@ -6,7 +6,7 @@ Read first: `../spec.md` (sections "Clock", "Rendering and controls", user stori
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Simulation state exposes day number, time of day, and whether it is night; the last third of each Day is night (tested).
 - [x] Day length comes from the settings; tests use short Days.

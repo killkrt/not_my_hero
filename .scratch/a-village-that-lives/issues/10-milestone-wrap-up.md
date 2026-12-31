@@ -6,7 +6,7 @@ Read first: `../spec.md` (sections "Solution", "Testing Decisions", "Further Not
 
 **Blocked by:** 08, 09
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [x] A whole-village test, through the Simulation interface only: from a fresh world with one Housing Zone and one Foraging Zone painted, after ten Days there are Homes for every Villager, both huts are staffed, the Camp holds Wood and Berries, no Villager is starving, and Trails link the Camp to the huts.
 - [x] The same test passes on several seeds.
@@ -17,7 +17,7 @@ Read first: `../spec.md` (sections "Solution", "Testing Decisions", "Further Not
 - [x] Starting values are adjusted so that an untouched village with sensible Zones neither starves nor stalls; the final values are updated in the spec's table.
 - [x] `docs/game-design.md` is updated where this milestone changed a decision.
 - [x] All tests pass and the game builds.
-- [ ] The milestone branch ends with a commit, as the project rules require.
+- [x] The milestone branch ends with a commit, as the project rules require.
 
 ## Comments
 
