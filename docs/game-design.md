@@ -72,6 +72,8 @@ Seven Zone Types: Housing, Farming, Crafting, Mining, Foraging, Training, Sacred
 **Who starts a construction.**
 - A Home is started by Villagers who have none, for example a new couple.
 - Every other Building is started by the People's most urgent shortage that the Zone can answer (no planks: a sawmill).
+- The first woodcutter's hut and the first gatherer's hut are free when Wood is lacking: a People that has none and not enough Wood for one builds it without Wood. It still needs time, and trees or bushes. Otherwise a People that has used up its Wood could never build again, or would starve for lack of 8 Wood.
+- A hut goes up only where there is enough to gather around it, and only when the last one of its type is full and has not ended the shortage within a Day.
 
 **Where.** Each free spot in the Zone gets a score: better if flat, close to what that Building needs (trees for a woodcutter, a Storehouse, Trails), and not crowded against other Buildings.
 
@@ -107,7 +109,7 @@ Possible later additions, not planned yet: grain, flour, and bread; tools made o
 - **Decisions.** Each Villager acts on its most urgent Need: hunger, tiredness, distance from Home, work. At night Villagers go Home and rest. The approach is in ADR 0003.
 - **Knowledge.** One Known World per People, shared at once. Villagers also leave Traces about Resources and dangers.
 - **Exploration.** It happens by itself: hunters, gatherers, and woodcutters go where the Resources are, and idle Laborers wander past the edge of the Known World. There is no explorer Job.
-- **Jobs.** Each adult picks a free place of work in a Building and keeps it. Adults without a Job are Laborers: they carry and build.
+- **Jobs.** Adults with a place of work in a Building have a Job; the others are Laborers, who carry and build. They change work on their own as the needs of the People change: to the good that is short, or to carrying when goods pile up where they are gathered. Whoever takes up a work, that of a Laborer included, stays with it for at least one Day.
 - **Life cycle.** Two adults of the same People form a stable couple. A couple has children only if it has a Home, so the number of Homes limits growth. Children do not work.
 - **Death.** Laborers carry the dead to a Graveyard. Without one, the dead stay where they fell and spread Disease.
 - **Disease.** A Villager is healthy or sick. Contagion passes by closeness (same Home, same workplace) and starts more easily in winter and early spring and near unburied dead. The sick stay Home, weaken, and may die; they recover sooner if someone brings them Herbs from the Storehouse.
@@ -134,12 +136,15 @@ Possible later additions, not planned yet: grain, flour, and bread; tools made o
 - Simulation separate from rendering, in fixed steps, with seeded randomness (ADR 0002).
 - Desktop browsers only, mouse and keyboard. Game text in Italian and English from the start.
 - Saves in the Player's browser (autosave plus manual saves), together with survival records. No accounts, no server (ADR 0004).
-- Look: simple, colourful low-poly. Placeholder shapes first, free CC0 model packs later.
+- Look: painterly and warm, after [gfx/reference_1.png](gfx/reference_1.png): golden light, dark firs among green and golden trees, timber houses under red tiles, hills in the haze. The picture is a direction, not something to match exactly.
+  - Every shape and texture is made by code when the game starts, so there are no model or image files to load.
+  - The land beyond the edges of the map, the small stones, the grass and the smoke are looks only: the Simulation knows nothing about them. Nothing that would look like a game fact, such as a castle or a boat, is drawn unless it is one.
+  - Frame time is measured before and after a change to the look: at 3440x1440 on an Apple M4 a frame takes about 3 to 8 ms.
 
 ## Milestones
 
-1. **A village that lives.** Generated map, camera, one People with a Camp and 10 Villagers, brush for Housing and Foraging Zones, hunger and tiredness, day and night, Wood and Berries carried by hand, Homes built by those who have none, Trails. No threats, Seasons, Faith, Disease, or other Peoples.
-2. **Full economy.** All Zone Types, the full Resource list, Jobs, Storehouses.
+1. **A village that lives.** Generated map, camera, one People with a Camp and 10 Villagers, brush for Housing and Foraging Zones, hunger and tiredness, day and night, Wood and Berries carried by hand, Homes built by those who have none, Jobs in the two huts that bring the Wood and the Berries, Trails. No threats, Seasons, Faith, Disease, or other Peoples.
+2. **Full economy.** All Zone Types, the full Resource list, Jobs in every Building, Storehouses, dismantling after repainting.
 3. **Time and survival.** Seasons, Weather, ageing and births, death and burial, Disease, Extinction, score, saves.
 4. **Faith and Interventions.** Phenomena, terrain, Interventions on Buildings, inspection panel.
 5. **Night.** Light, Creatures, Outlaws, Soldiers, Rally Points.

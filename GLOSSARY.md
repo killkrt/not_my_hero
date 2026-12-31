@@ -153,11 +153,11 @@ An internal measure of a Villager, such as hunger, tiredness, or distance from h
 _Avoid_: Stat, parameter, drive
 
 **Job** (_it._ Mestiere):
-A Villager's fixed place of work in a Building, which the Villager picks and keeps.
+A Villager's place of work in a Building. The Villager picks it, stays with it for at least one Day, and changes it when its People needs it more elsewhere.
 _Avoid_: Profession, role, task
 
 **Laborer** (_it._ Manovale):
-An adult Villager without a Job, who carries Resources and builds.
+An adult Villager without a Job, who carries Resources and builds. It becomes one, or stops being one, as the needs of its People change.
 _Avoid_: Carrier, builder, unemployed
 
 ### Game

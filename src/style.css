@@ -1,0 +1,203 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #cfdde4;
+  font-family: system-ui, sans-serif;
+}
+
+#view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#hud {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(20, 14, 6, 0.28);
+  background: rgba(38, 34, 28, 0.8);
+  color: #f2f2ee;
+  font-size: 14px;
+  line-height: 1.5;
+  /* The HUD shows text only for now; clicks and drags pass through to the map. */
+  pointer-events: none;
+  user-select: none;
+}
+
+.hud-seed {
+  font-weight: 600;
+  user-select: text;
+}
+
+.hud-help {
+  opacity: 0.8;
+  font-size: 12px;
+}
+
+/* The time panel is wide: on a window without room for both side by side, the HUD goes below it. */
+@media (max-width: 1500px) {
+  #hud {
+    top: 64px;
+  }
+}
+
+/* The time panel: status display, time controls, language switch. */
+#time-panel {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(20, 14, 6, 0.28);
+  background: rgba(38, 34, 28, 0.8);
+  color: #f2f2ee;
+  font-size: 14px;
+  user-select: none;
+}
+
+.status-display {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.status-light {
+  width: 1em;
+  text-align: center;
+}
+
+.time-controls,
+.language-switch {
+  display: flex;
+  gap: 2px;
+}
+
+#time-panel button {
+  min-width: 30px;
+  padding: 3px 7px;
+  border: 1px solid rgba(242, 242, 238, 0.16);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+#time-panel button:hover {
+  background: rgba(242, 242, 238, 0.18);
+}
+
+#time-panel button[aria-pressed='true'] {
+  background: #f2f2ee;
+  color: #14181c;
+}
+
+/* While paused, the chosen speed stays marked, but more quietly than the pause button. */
+#time-panel .is-paused button[aria-pressed='true']:not(.pause-button) {
+  background: rgba(242, 242, 238, 0.35);
+  color: inherit;
+}
+
+/* The brush bar: Zone Type picker, eraser and brush size. */
+
+.brush-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  padding: 8px 10px;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(20, 14, 6, 0.28);
+  background: rgba(38, 34, 28, 0.84);
+  color: #f2f2ee;
+  font-size: 14px;
+  user-select: none;
+}
+
+.brush-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brush-tool {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.brush-tool:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.brush-tool[aria-pressed='true'] {
+  border-color: #f2f2ee;
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.brush-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.brush-size {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.brush-size input {
+  width: 130px;
+  cursor: pointer;
+}
+
+.brush-size-value {
+  min-width: 3.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.brush-bar kbd {
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.brush-help {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.8;
+}

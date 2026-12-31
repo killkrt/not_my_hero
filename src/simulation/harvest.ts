@@ -1,0 +1,47 @@
+import { cellAt } from './grid';
+import type { Grid } from './grid';
+import { WalkingReach } from './reach';
+import type { Position, Resource } from './state';
+
+/** Something that grows at one place: a tree or a berry bush. */
+export interface Plant extends Position {
+  readonly id: number;
+}
+
+/** What the workers of a hut gather: one kind of Plant, and the Resource it gives. */
+export interface Harvest {
+  readonly resource: Resource;
+  /** Every plant there is, also those with nothing to give now. Always the same objects. */
+  readonly plants: readonly Plant[];
+  /** How many units of the Resource a plant can give now. */
+  unitsOn(plant: Plant): number;
+  /** Take one unit of the Resource from a plant that has some. */
+  take(plant: Plant): void;
+}
+
+/**
+ * The plants at most `radius` metres from a position that can be walked to
+ * without going further away than that, the nearest first. A plant on an
+ * island, or a long way round behind the water, is not one of them.
+ */
+export function plantsInReach(
+  grid: Grid,
+  centre: Position,
+  radius: number,
+  plants: readonly Plant[],
+): Plant[] {
+  const near: { plant: Plant; metres: number }[] = [];
+  for (const plant of plants) {
+    const metres = Math.sqrt((plant.x - centre.x) ** 2 + (plant.y - centre.y) ** 2);
+    if (metres <= radius) near.push({ plant, metres });
+  }
+  if (near.length === 0) return [];
+
+  const cells = new Set<number>();
+  // One metre more, for a plant at the edge whose cell has its centre just outside.
+  new WalkingReach(grid, radius + 1).forEachCell(centre.x, centre.y, (cell) => cells.add(cell));
+  return near
+    .filter(({ plant }) => cells.has(cellAt(grid, plant.x, plant.y)))
+    .sort((a, b) => a.metres - b.metres || a.plant.id - b.plant.id)
+    .map(({ plant }) => plant);
+}
