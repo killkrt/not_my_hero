@@ -109,7 +109,7 @@ export function createVillagersLayer(): VillagersLayer {
   return {
     object,
     sync(state, stepProgress) {
-      const { terrain, villagers, buildings } = state;
+      const { terrain, villagers } = state;
       if (state.step !== stepDrawn || villagers.length !== known) remember(state);
 
       if (!mesh || !tools || villagers.length > capacity) {
@@ -142,18 +142,15 @@ export function createVillagersLayer(): VillagersLayer {
         const x = from[index * 2] + (to[index * 2] - from[index * 2]) * progress;
         const y = from[index * 2 + 1] + (to[index * 2 + 1] - from[index * 2 + 1]) * progress;
         matrix.makeTranslation(x, terrainHeightAt(terrain, x, y), y);
-        const { activity, carrying, job } = villagers[index];
-        const standsStill = from[index * 2] === to[index * 2] && from[index * 2 + 1] === to[index * 2 + 1];
-        const isAtIt = standsStill && !carrying && (activity === 'work' || activity === 'build');
-        const isPicking = isAtIt && buildings.find(({ id }) => id === job)?.type === 'gatherersHut';
-        if (isPicking) {
+        const { carrying, gathering, isBuilding, starving } = villagers[index];
+        if (gathering === 'berries') {
           const bend = Math.sin((Math.PI * (state.step + progress + index * 5)) / STEPS_PER_BEND) ** 2;
           matrix.multiply(toolMatrix.makeRotationX(bend * DEEPEST_BEND));
         }
         mesh.setMatrixAt(index, matrix);
-        mesh.setColorAt(index, villagers[index].starving ? STARVING : TUNIC);
-        if (isAtIt && !isPicking) {
-          // Felling a tree or building. Not everybody swings in time.
+        mesh.setColorAt(index, starving ? STARVING : TUNIC);
+        if (gathering === 'wood' || isBuilding) {
+          // Not everybody swings in time.
           toolMatrix.makeRotationX(swingAngle(state.step + progress + index * 4)).setPosition(BODY_RADIUS, SHOULDER_HEIGHT, 0.2);
           tools.setMatrixAt(toolCount, toolMatrix.premultiply(matrix));
           toolCount += 1;

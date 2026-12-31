@@ -33,6 +33,7 @@ export class Build implements Activity {
     if (!site) return 'awake';
     this.workplaces.set(villager.id, site);
     if (this.walker.goBeside(villager, errand, site)) {
+      villager.isBuilding = true;
       this.construction.work(site, paceOf(villager, this.needs) * this.stepSeconds);
     }
     return 'working';

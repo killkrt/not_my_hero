@@ -78,6 +78,8 @@ export class Work implements Activity {
         progress.isLoaded = true;
         progress.plant = null;
         this.claims.set(plant, this.claimsOn(plant) - 1);
+      } else {
+        villager.gathering = harvest.resource;
       }
     }
     return 'working';

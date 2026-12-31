@@ -101,6 +101,8 @@ export class Villagers implements Walker {
         home: null,
         job: null,
         carrying: null,
+        gathering: null,
+        isBuilding: false,
       });
       // Each one waits a different time before its first stroll, so they do not all set off together.
       this.errands.push({
@@ -126,6 +128,9 @@ export class Villagers implements Walker {
         errand.activity?.interrupted?.(villager);
       }
       errand.activity = activity;
+      // Whatever its hands are at, the activity says so again at every step.
+      villager.gathering = null;
+      villager.isBuilding = false;
       const isUnderBuilding = this.grid.walkBlocked[cellAt(this.grid, villager.x, villager.y)] !== 0;
       const exertion = isUnderBuilding ? this.walkOut(villager, errand) : activity.act(villager, errand);
       passNeeds(villager, exertion, this.needs, this.stepSeconds);

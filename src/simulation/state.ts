@@ -158,4 +158,11 @@ export interface Villager {
   readonly job: number | null;
   /** What the Villager has in its hands: one unit of a Resource, or null when they are empty. */
   readonly carrying: Resource | null;
+  /**
+   * The Resource the Villager is gathering at this moment, or null: it stands beside the plant with its hands at work.
+   * On the way there, or while it waits to find the way, it is not gathering yet.
+   */
+  readonly gathering: Resource | null;
+  /** Whether the Villager is putting work into a Building Site at this moment. */
+  readonly isBuilding: boolean;
 }
