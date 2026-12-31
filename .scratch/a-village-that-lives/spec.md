@@ -179,6 +179,7 @@ All randomness comes from a generator seeded at creation. Nothing in the simulat
 
 - **Homes** are started by Villagers who have none, when a Housing Zone has a suitable free spot and no Home under construction already has room for them.
 - **Huts** are started by the People's most urgent shortage that a Foraging Zone can answer: Wood shortage starts a woodcutter's hut, food shortage a gatherer's hut. No new hut of a type starts while one is under construction or has free Job places.
+- **The first woodcutter's hut is free when Wood is lacking.** While the People has no woodcutter's hut and the Camp's Wood is not enough for one, Villagers build it without Wood, or with what its Building Site has already got if the Wood runs out halfway. It still takes the building time and a Foraging Zone with trees. Every later hut costs its Wood. This way the People can always get Wood again, so a gatherer's hut and the Homes may use the last of it.
 - **Site choice.** Every candidate spot in the Zone gets a score: flatter is better, closer to what the Building needs is better (trees, bushes, the Camp, Trails), too close to other Buildings is worse. The best spot wins, at a rotation that fits the ground.
 - **Flow.** A Building Site is created, Laborers deliver the Wood it costs, then Laborers build it over time. If Wood runs out the Building Site waits.
 - **Erasing a Zone** stops new construction there. Buildings already standing stay as they are in this milestone; dismantling comes in milestone 2.
@@ -206,10 +207,20 @@ All live in the settings object and are meant to be tuned by playing.
 | Starting Villagers | 10 adults |
 | Camp starting stock | 40 Wood, 40 Berries |
 | Home cost / room | 10 Wood / 4 Villagers |
-| Woodcutter's hut cost / Job places | 8 Wood / 2 |
+| Woodcutter's hut cost / Job places | 8 Wood / 2 (the first is free when Wood is lacking) |
 | Gatherer's hut cost / Job places | 8 Wood / 2 |
+| Building time, for one Villager | Home 90 s, huts 60 s; at most 3 build together |
+| Most Villagers with their Job in huts of one type | woodcutters 1 in 5, gatherers 2 in 5 |
+| Work radius / plants a hut needs within it | woodcutter 30 m / 12 trees, gatherer 50 m / 3 bushes |
+| Time to gather one unit | Wood 12 s, Berries 6 s |
+| Wood shortage | fewer than 20 Wood to spare |
+| Food shortage | fewer than 3 Berries per Villager |
+| Tree back after felling | 4 Days |
+| Berry bush | 12 Berries, full again 2 Days after it is emptied |
 | Day length at 1x | 240 s, last 80 s night |
 | Carry capacity | 1 unit |
+| Walking speed | 1.8 m/s, 1.4 times as fast on a Trail |
+| From just fed to starving | 3 Days; a unit of Berries lasts a Day and a half |
 | Starving speed | half |
 
 ## Testing Decisions
