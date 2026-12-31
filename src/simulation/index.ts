@@ -53,6 +53,6 @@ export type {
   VillagerActivity,
   WorldState,
 } from './state';
-export { NO_ZONE, zoneCodes, zoneTypeAt } from './zones';
+export { NO_ZONE, zoneCodes, zoneTypeAt, zoneTypes } from './zones';
 export type { ZoneField, ZoneType } from './zones';
 export type { EraseZone, Intervention, PaintZone } from './interventions';

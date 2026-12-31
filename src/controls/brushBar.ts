@@ -1,35 +1,30 @@
 import { zoneColors } from '../renderer';
+import type { ZoneType } from '../simulation';
 import { followLanguage, translate } from './i18n';
 import type { TextKey } from './i18n';
 
 /** What the brush does: paint a Zone Type, or erase. */
-export type BrushTool = 'housing' | 'foraging' | 'eraser';
+export type BrushTool = ZoneType | 'eraser';
 
-/** The colour that stands for each tool, on its button and on the brush cursor, as 0xRRGGBB. */
-export const brushToolColors: Readonly<Record<BrushTool, number>> = {
-  housing: zoneColors.housing,
-  foraging: zoneColors.foraging,
-  eraser: 0xf4f1e8,
-};
+interface BrushToolLook {
+  /** The key that picks the tool. */
+  readonly key: string;
+  readonly label: TextKey;
+  /** The colour that stands for it, on its button and on the brush cursor, as 0xRRGGBB. */
+  readonly color: number;
+}
 
-/** The key that picks each tool. */
-export const brushToolKeys: Readonly<Record<BrushTool, string>> = {
-  housing: 'h',
-  foraging: 'f',
-  eraser: 'r',
+/** Every tool, in the order of the buttons. */
+export const brushTools: Readonly<Record<BrushTool, BrushToolLook>> = {
+  housing: { key: 'h', label: 'zoneHousing', color: zoneColors.housing },
+  foraging: { key: 'f', label: 'zoneForaging', color: zoneColors.foraging },
+  eraser: { key: 'r', label: 'brushEraser', color: 0xf4f1e8 },
 };
+export const brushToolNames = Object.keys(brushTools) as readonly BrushTool[];
 
 /** The keys that make the brush smaller and larger. */
 export const BRUSH_SMALLER_KEY = ',';
 export const BRUSH_LARGER_KEY = '.';
-
-const toolLabels: Readonly<Record<BrushTool, TextKey>> = {
-  housing: 'zoneHousing',
-  foraging: 'zoneForaging',
-  eraser: 'brushEraser',
-};
-
-const tools: readonly BrushTool[] = ['housing', 'foraging', 'eraser'];
 
 /**
  * The brush bar: the on-screen controls of the brush. It only shows what the
@@ -62,7 +57,8 @@ export function createBrushBar(parent: HTMLElement, options: BrushBarOptions): B
   row.className = 'brush-row';
 
   const buttons = new Map<BrushTool, { button: HTMLButtonElement; label: HTMLSpanElement }>();
-  for (const tool of tools) {
+  for (const tool of brushToolNames) {
+    const { key, color } = brushTools[tool];
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'brush-tool';
@@ -71,9 +67,9 @@ export function createBrushBar(parent: HTMLElement, options: BrushBarOptions): B
 
     const swatch = document.createElement('span');
     swatch.className = 'brush-swatch';
-    swatch.style.background = cssColor(brushToolColors[tool]);
+    swatch.style.background = cssColor(color);
     const label = document.createElement('span');
-    button.append(swatch, label, keyCap(brushToolKeys[tool].toUpperCase()));
+    button.append(swatch, label, keyCap(key.toUpperCase()));
 
     button.addEventListener('click', () => {
       options.onTool(tool);
@@ -110,7 +106,7 @@ export function createBrushBar(parent: HTMLElement, options: BrushBarOptions): B
   parent.append(bar);
 
   followLanguage((language) => {
-    for (const tool of tools) buttons.get(tool)!.label.textContent = translate(toolLabels[tool], language);
+    for (const [tool, { label }] of buttons) label.textContent = translate(brushTools[tool].label, language);
     sizeLabel.textContent = translate('brushSize', language);
     help.textContent = translate('brushHelp', language);
   });

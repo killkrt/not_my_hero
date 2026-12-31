@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { zoneCodes } from '../simulation';
+import { zoneCodes, zoneTypes } from '../simulation';
 import type { Terrain, WorldState, ZoneType } from '../simulation';
 import { createGroundTint } from './groundTint';
 
@@ -17,14 +17,15 @@ export interface ZonesLayer {
 }
 
 export function createZonesLayer(terrainGeometry: THREE.BufferGeometry, terrain: Terrain): ZonesLayer {
-  // The picture has two bytes per cell: the first is 255 where the cell is Housing, the second where it is Foraging.
+  // The picture has a byte per cell for each Zone Type: 255 where the cell is of that type.
   const tint = createGroundTint(terrainGeometry, terrain, {
-    colors: [zoneColors.housing, zoneColors.foraging],
+    colors: zoneTypes.map((type) => zoneColors[type]),
     fillStrength: 0.5,
     edgeStrength: 0.36,
     renderOrder: -1,
   });
   const { texels } = tint;
+  const codes = zoneTypes.map((type) => zoneCodes[type]);
 
   // What is on screen now. The picture is only redrawn when the Zone field changes.
   let drawnRevision = 0;
@@ -37,9 +38,9 @@ export function createZonesLayer(terrainGeometry: THREE.BufferGeometry, terrain:
       drawnRevision = revision;
 
       for (let cell = 0; cell < cells.length; cell++) {
-        const code = cells[cell];
-        texels[cell * 2] = code === zoneCodes.housing ? 255 : 0;
-        texels[cell * 2 + 1] = code === zoneCodes.foraging ? 255 : 0;
+        for (let index = 0; index < codes.length; index++) {
+          texels[cell * codes.length + index] = cells[cell] === codes[index] ? 255 : 0;
+        }
       }
       tint.changed();
     },

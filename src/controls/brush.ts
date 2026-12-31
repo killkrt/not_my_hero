@@ -1,6 +1,6 @@
 import type { BrushCursor } from '../renderer';
 import type { Intervention, Position } from '../simulation';
-import { BRUSH_LARGER_KEY, BRUSH_SMALLER_KEY, brushToolColors, brushToolKeys, createBrushBar } from './brushBar';
+import { BRUSH_LARGER_KEY, BRUSH_SMALLER_KEY, brushToolNames, brushTools, createBrushBar } from './brushBar';
 import type { BrushTool } from './brushBar';
 import { followButton, isGameKey } from './input';
 
@@ -156,7 +156,7 @@ export function createBrushControls(options: BrushOptions): BrushControls {
   /** Put the cursor under the pointer and, in a stroke, paint up to there. */
   function refresh(): void {
     const ground = tool !== null && pointer ? groundPointAt(pointer.clientX, pointer.clientY) : null;
-    showCursor(tool !== null && ground ? { x: ground.x, y: ground.y, radius, color: brushToolColors[tool] } : null);
+    showCursor(tool !== null && ground ? { x: ground.x, y: ground.y, radius, color: brushTools[tool].color } : null);
     if (!painting) return;
     if (!pointer || !ground) {
       // Off the land (over the sky, say): the stroke starts afresh where it comes back.
@@ -211,9 +211,10 @@ export function createBrushControls(options: BrushOptions): BrushControls {
     else if (event.repeat) return;
     else if (key === 'escape') {
       if (tool !== null) pickTool(null);
-    } else if (key === brushToolKeys.housing) pickTool('housing');
-    else if (key === brushToolKeys.foraging) pickTool('foraging');
-    else if (key === brushToolKeys.eraser) pickTool('eraser');
+    } else {
+      const picked = brushToolNames.find((name) => brushTools[name].key === key);
+      if (picked) pickTool(picked);
+    }
   });
 
   return { update: refresh };

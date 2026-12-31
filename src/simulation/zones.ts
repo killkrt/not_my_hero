@@ -1,8 +1,15 @@
 import type { Grid } from './grid';
 import type { Terrain } from './state';
 
-/** What a Zone may be used for. Milestone 1 has two of the seven Zone Types. */
-export type ZoneType = 'housing' | 'foraging';
+/**
+ * What a Zone may be used for. Milestone 1 has two of the seven Zone Types.
+ *
+ * To add one, put it at the end of this list. The compiler then asks for the rest: its colour in the Renderer
+ * (`zoneColors`), its brush (`brushTools`) and its name in each language. The ground tint has room for two colours so
+ * far, and says so when it gets more.
+ */
+export const zoneTypes = ['housing', 'foraging'] as const;
+export type ZoneType = (typeof zoneTypes)[number];
 
 /**
  * The Zone field of the hidden grid: which Zone Type, if any, each cell has.
@@ -26,10 +33,8 @@ export interface ZoneField {
 /** The code of a cell that is in no Zone. */
 export const NO_ZONE = 0;
 
-/** The code each Zone Type has in `ZoneField.cells`. */
-export const zoneCodes: Readonly<Record<ZoneType, number>> = { housing: 1, foraging: 2 };
-
-const zoneTypesByCode: readonly (ZoneType | null)[] = [null, 'housing', 'foraging'];
+/** The code each Zone Type has in `ZoneField.cells`: its place in `zoneTypes`, counted from 1. */
+export const zoneCodes = Object.fromEntries(zoneTypes.map((type, index) => [type, index + 1])) as Readonly<Record<ZoneType, number>>;
 
 /** The Zone field as the Simulation itself sees it: the same facts, but writable. */
 export interface WritableZoneField {
@@ -52,7 +57,7 @@ export function zoneTypeAt(
   const cx = Math.floor(x);
   const cy = Math.floor(y);
   if (!(cx >= 0 && cy >= 0 && cx < size && cy < size)) return null;
-  return zoneTypesByCode[state.zones.cells[cy * size + cx]] ?? null;
+  return zoneTypes[state.zones.cells[cy * size + cx] - 1] ?? null;
 }
 
 /**
